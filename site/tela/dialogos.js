@@ -16,6 +16,7 @@ const comLancamentos = () => E.docs.filter(d => d.tipo === "extrato" && E.lancs.
 export function abrirExportar() {
   const { pendentes, saldos, pares } = conferencia(), alertas = [], contas = contrapartidas(E.plano, E.contas), extratos = comLancamentos();
   if (pendentes) alertas.push(`${textoPendencias(pendentes)}. ${pendentes === 1 ? "Sai marcado" : "Saem marcados"} como Pendente. <button class="elo" data-pendencias>Conferir agora</button>`);
+  for (const d of E.docs) if (d.incompleta) alertas.push(`A leitura de ${esc(d.nome)} ficou incompleta. Podem faltar lançamentos.`);
   for (const d of extratos) {
     if (saldos.get(d.id).fecha === false) alertas.push(`O saldo de ${esc(d.nome)} não fecha.`);
     const fora = foraDoOFX(E, d); if (fora) alertas.push(`${plural(fora, "lançamento", "lançamentos")} de ${esc(d.nome)} sem data ou valor ${fora === 1 ? "fica" : "ficam"} fora do OFX.`);

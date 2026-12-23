@@ -70,7 +70,7 @@ async function abrirImagensDoExemplo() {
     if (!paginas.has(d.id)) try {
       const r = await fetch("./exemplos/" + d.nome); if (!r.ok) throw new Error(`${d.nome}: ${r.status}`);
       paginas.set(d.id, (await abrirArquivo(await r.blob(), d.nome)).paginas);
-    } catch (e) { console.error(e); erros.set(d.id, "Não consegui abrir este documento de exemplo."); }
+    } catch (e) { console.error(e); erros.set(d.id, { texto: "Não consegui abrir este documento de exemplo.", detalhe: String(e?.message || e).slice(0, 200) }); }
     const pgs = paginas.get(d.id); if (pgs) localizar(E.lancs.filter(l => l.doc === d.id), pgs);
     atualizar(); if (tela.doc === d.id) mostrarDoc();
   }
@@ -116,7 +116,7 @@ addEventListener("dragleave", e => { if (temArquivo(e) && --camadas <= 0) { cama
 addEventListener("dragover", e => { if (temArquivo(e)) e.preventDefault(); });
 addEventListener("drop", e => { if (!temArquivo(e)) return; e.preventDefault(); camadas = 0; cobrir(false); receber([...e.dataTransfer.files]); });
 
-window.claude?.use?.("sample").then(definirIA).catch(() => {});
+(window.claude?.use?.("sample") ?? Promise.resolve(null)).then(definirIA, () => definirIA(null));
 window.claude?.use?.("downloads").then(definirDownloads).catch(() => {});
 const comecar = d => iniciar(d).catch(e => { console.error(e); avisar("O exemplo não carregou. Recarregue a página ou envie um documento.", { tempo: 20000 }); atualizar(); mostrarDoc(); });
 window.claude?.hot?.ready ? window.claude.hot.ready(comecar) : comecar(window.claude?.hot?.data);

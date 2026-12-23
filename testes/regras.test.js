@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { formatar, lerData, lerSaldo, lerSentido, lerValor } from "../site/regras/valores.js";
 import { PLANO_EXEMPLO, aplicarRegras, chaveRegra, contrapartidas, lerPlano } from "../site/regras/plano.js";
 import { conferir, conferirSaldo, localizar } from "../site/regras/conferencia.js";
-import { juntarPartes, normalizar } from "../site/regras/resposta.js";
+import { aproveitar, juntarPartes, normalizar } from "../site/regras/resposta.js";
 import { foraDoOFX, gerarCSV, gerarOFX, gerarTabela, gerarXLSX, nomeBase, partidas } from "../site/regras/exportacao.js";
 
 const preparada = JSON.parse(fs.readFileSync(new URL("../site/exemplos/leitura-preparada.json", import.meta.url)));
@@ -73,6 +73,13 @@ test("resposta malformada da IA não derruba nada", () => {
   for (const r of [null, [], "x", { lancamentos: "x" }, { lancamentos: [null, 3, {}] }, { emissor: {}, lancamentos: [] }]) normalizar(r, d, id);
   const [l] = normalizar({ lancamentos: [{ data: "2026-02-30", valor: "??", pagina: 99, sentido: "?" }] }, d, id).lancs;
   assert.deepEqual([l.data, l.valor, l.pagina], [null, null, 1]); assert.match(l.ilegivel, /entrada ou saída/);
+});
+test("resposta cortada aproveita os lançamentos inteiros", () => {
+  const inteira = JSON.stringify({ tipo: "extrato", saldo_final: "1,00 C", lancamentos: [{ historico: 'Loja "}]" \\', valor: "1,00" }, { valor: "2,00" }, { valor: "3,00" }] });
+  assert.equal(aproveitar("```json\n" + inteira.slice(0, -8)).lancamentos.length, 2);
+  // cortada em qualquer ponto, nunca quebra nem inventa
+  for (let i = 0; i <= inteira.length; i++) { const r = aproveitar(inteira.slice(0, i)); assert.ok(r === null || r.lancamentos.every(l => /^[123],00$/.test(l.valor))); }
+  assert.equal(aproveitar("não consegui ler"), null); assert.equal(aproveitar(undefined), null);
 });
 test("partes de um documento longo se juntam", () => {
   const p = (saldo_inicial, saldo_final, conta, n) => normalizar({ tipo: "extrato", conta, saldo_inicial, saldo_final, lancamentos: Array(n).fill({}) }, { id: "d" }, () => "x");

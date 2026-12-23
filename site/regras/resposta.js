@@ -25,6 +25,21 @@ export function normalizar(resposta, doc, novoId) {
   return { tipo: r.tipo === "extrato" ? "extrato" : "recibo", meta, lancs };
 }
 
+// Resposta cortada no meio: fica com os lançamentos que chegaram inteiros. Devolve null se não houver nenhum.
+export function aproveitar(resposta) {
+  const t = String(resposta ?? ""), inicio = t.indexOf("{"), abertos = [];
+  let dentroDeTexto = false, corte = -1;
+  for (let i = Math.max(inicio, 0); inicio >= 0 && i < t.length; i++) {
+    const c = t[i];
+    if (dentroDeTexto) { if (c === "\\") i++; else if (c === '"') dentroDeTexto = false; }
+    else if (c === '"') dentroDeTexto = true;
+    else if (c === "{" || c === "[") abertos.push(c);
+    else if (c === "}" || c === "]") { abertos.pop(); if (c === "}" && abertos.join("") === "{[") corte = i + 1; if (!abertos.length) break; }
+  }
+  if (corte < 0) return null;
+  try { return JSON.parse(t.slice(inicio, corte) + "]}"); } catch { return null; }
+}
+
 // Documento longo é lido em partes. O cabeçalho vem da primeira que o trouxer; o saldo final, da última.
 export function juntarPartes(partes) {
   const meta = { ...partes[0].meta };

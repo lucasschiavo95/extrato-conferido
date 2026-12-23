@@ -56,7 +56,7 @@ main.vazia { grid-template-columns: minmax(0, 1fr) } .vazia .lista { display: no
 .abas i { font-style: normal; font-size: 13px }
 .abas [aria-pressed=true] { background: var(--fundo); border-color: var(--tinta); font-weight: 600 }
 .acaoDoc { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 16px; font-size: 14px }
-.acaoDoc p { flex: 1 1 180px }
+.acaoDoc p { flex: 1 1 180px } .acaoDoc small { display: block; font-size: 12px; overflow-wrap: anywhere }
 .quadro { flex: 1; min-height: 0; position: relative }
 .papel { --zoom: 1; position: absolute; inset: 0; overflow: auto; padding: 4px 16px 60px; scroll-behavior: smooth }
 .papel:focus-visible { outline-offset: -4px }
@@ -144,7 +144,7 @@ details { margin-top: 14px } summary { cursor: pointer; font-weight: 600; min-he
   th:first-child, td:first-child { padding-inline-start: 16px; width: 58px } th:last-child, td:last-child { padding-inline-end: 16px }
   .editor > td { padding-inline: 16px } .form > *, .form .w3 { grid-column: span 6 } .form .meio { grid-column: span 3 } .editor .forte { flex: 1 1 100% }
   .opcao { display: block } .opcao button { width: 100%; margin-top: 10px }
-  .abas { padding-top: 8px } .acaoDoc { padding-block: 4px; flex-wrap: nowrap; font-size: 13px } .acaoDoc p { flex: 1 1 0; line-height: 1.3 } .acaoDoc p:not([role], #andamento) { display: none } .acaoDoc .leve { margin-inline-start: auto } .acaoDoc button { font-size: 14px; padding: 0 10px; min-height: 40px }
+  .abas { padding-top: 8px } .acaoDoc { padding-block: 4px; flex-wrap: nowrap; font-size: 13px } .acaoDoc p { flex: 1 1 0; line-height: 1.3 } .acaoDoc p:not([role], #andamento) { display: none } .acaoDoc:has([role]) { flex-wrap: wrap } .acaoDoc p[role] { flex-basis: 100% } .acaoDoc .leve { margin-inline-start: auto } .acaoDoc button { font-size: 14px; padding: 0 10px; min-height: 40px }
   .lentes { right: 16px; bottom: 10px } .esconder { left: 16px; bottom: 10px }
 }
 @media (max-width: 370px) { nav button { font-size: 13px; padding: 0 2px } }

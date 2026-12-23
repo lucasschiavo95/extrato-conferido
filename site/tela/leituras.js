@@ -1,13 +1,14 @@
 // Fila de leitura: um documento por vez, com andamento, parar e erro por documento.
-import { lerComIA, mensagem } from "../leitura/ia.js";
+import { explicar, lerComIA } from "../leitura/ia.js";
 import { aplicarRegras } from "../regras/plano.js";
 import { E, atualizar, desfazer, docPor, mudar, novoId, paginas } from "./estado.js";
 import { avisar, plural } from "./util.js";
 
-export const leituras = new Map(), erros = new Map(); // por id do documento
-let sample = null, corrente = Promise.resolve();
-export const definirIA = s => { sample = s; atualizar(); };
+export const leituras = new Map(), erros = new Map(); // por id do documento; erro é { texto, detalhe }
+let sample = null, procurou = false, corrente = Promise.resolve();
+export const definirIA = s => { sample = s; procurou = true; atualizar(); };
 export const temIA = () => !!sample;
+export const semIA = () => procurou && !sample; // o claude.ai respondeu que aqui não dá
 export const podeLer = id => !!sample && paginas.has(id) && !leituras.has(id);
 
 export function ler(id) {
@@ -38,14 +39,16 @@ async function executar(id) {
     const lido = await lerComIA(sample, { ...d, paginas: paginas.get(id) }, E.plano, { signal: l.ctl.signal, novoId, aoAndar: (n, p) => { feitos = n; pagina = p; andar(); } });
     leituras.delete(id);
     if (!docPor(id)) return; // removido durante a leitura
-    if (!lido.lancs.length) { erros.set(id, "O Claude não encontrou lançamentos aqui. Tente uma foto mais nítida."); return; } // mantém o que já havia
+    if (!lido.lancs.length) { erros.set(id, { texto: "O Claude não encontrou lançamentos aqui. Tente uma foto mais nítida." }); return; } // mantém o que já havia
+    if (lido.falha && E.lancs.some(x => x.doc === id)) throw lido.falha; // meia leitura não apaga uma inteira
     aplicarRegras(lido.lancs, E.regras, E.plano);
     mudar(() => {
-      Object.assign(docPor(id), { tipo: lido.tipo, meta: lido.meta, origem: "ia" });
+      Object.assign(docPor(id), { tipo: lido.tipo, meta: lido.meta, origem: "ia", incompleta: !!lido.falha });
       E.lancs = E.docs.flatMap(x => (x.id === id ? lido.lancs : E.lancs.filter(y => y.doc === x.id)));
     });
+    if (lido.falha) { const { texto, detalhe } = explicar(lido.falha); erros.set(id, { texto: `Leitura incompleta: confira o que falta no fim. ${texto}`, detalhe }); console.error(lido.falha); }
     avisar(`${plural(lido.lancs.length, "lançamento lido", "lançamentos lidos")} em ${segundos()} s.`, { desfazer });
   } catch (e) {
-    if (e?.code !== "cancelled") { erros.set(id, mensagem(e)); if (!e?.code) console.error(e); }
+    if (e?.code !== "cancelled") { erros.set(id, explicar(e)); console.error(e); }
   } finally { clearInterval(relogio); leituras.delete(id); atualizar(); }
 }

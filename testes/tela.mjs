@@ -22,24 +22,38 @@ const base = `http://localhost:${servidor.address().port}/`;
 const preparada = JSON.parse(fs.readFileSync(raiz + "exemplos/leitura-preparada.json"));
 const navegador = await chromium.launch();
 
-// Roda dentro da página: um Claude de mentira que erra de propósito a tarifa (98,90 em vez de 89,90)
-// e responde "entrada"/"saída" em vez de C/D.
+// Roda dentro da página: um Claude de mentira que segue o contrato do claude.ai (confere o pedido, corta resposta longa,
+// devolve erro com code e text). Erra de propósito a tarifa (98,90 em vez de 89,90) e responde "entrada"/"saída" em vez de C/D.
+// Controles: falhar (código), demora, vazio, semImagens, recusaImagem, limite (letras que cabem numa resposta).
 function claudeSimulado({ documentos }) {
   window.pedidos = []; window.salvos = [];
-  const reais = c => (c / 100).toFixed(2).replace(".", ",");
+  const reais = c => (c / 100).toFixed(2).replace(".", ","), invalido = m => { throw { code: "invalid_request", message: m }; };
   const sample = async () => {};
-  sample.limits = async () => ({ images: { maxCount: 5 } });
-  sample.json = async (texto, o) => {
-    window.pedidos.push({ texto, imagens: o.images?.length });
-    if (window.falhar) throw { code: window.falhar };
-    o.onText?.({ text: '"sentido" "sentido"', delta: "" });
-    await new Promise((ok, erro) => { const t = setTimeout(ok, window.demora || 60); o.signal.addEventListener("abort", () => { clearTimeout(t); erro({ code: "cancelled" }); }); });
+  sample.limits = async () => ({ maxPromptBytes: 262144, ...(window.semImagens ? {} : { images: { maxCount: 5, maxInputBytes: 2e7, mediaTypes: ["image/jpeg", "image/png", "image/webp"] } }) });
+  const responder = texto => {
     if (window.vazio) return { tipo: "recibo", lancamentos: [] };
     if (/não tem texto/.test(texto)) { const l = documentos[2].lancamentos[0]; return { tipo: "recibo", lancamentos: [{ ...l, valor: reais(l.valor), sentido: "saída", conta_codigo: l.conta }] }; }
+    const [, de, ate = de] = texto.match(/(?:a página|as páginas) (\d+)(?: a (\d+))?/);
     return {
-      tipo: "extrato", titular: "Padaria Trigo Bom Ltda", conta: "12345-6", inicio: "2026-11-01", fim: "2026-11-30", saldo_inicial: "18.432,77 C", saldo_final: "25.413,49 C",
-      lancamentos: documentos[0].lancamentos.map((l, i) => ({ ...l, linha: 999, valor: i === 5 ? "98,90" : reais(l.valor), sentido: l.sentido === "C" ? "entrada" : "saída", conta_codigo: l.conta, saldo_apos: l.saldoApos && reais(l.saldoApos) + " C" })),
+      tipo: "extrato", titular: "Padaria Trigo Bom Ltda", conta: "12345-6", inicio: "2026-11-01", fim: "2026-11-30", saldo_inicial: de === "1" ? "18.432,77 C" : null, saldo_final: ate === "2" ? "25.413,49 C" : null,
+      lancamentos: documentos[0].lancamentos.map((l, i) => ({ ...l, linha: 999, valor: i === 5 ? "98,90" : reais(l.valor), sentido: l.sentido === "C" ? "entrada" : "saída", conta_codigo: l.conta, saldo_apos: l.saldoApos && reais(l.saldoApos) + " C" })).filter(l => l.pagina >= de && l.pagina <= ate),
     };
+  };
+  sample.json = async (texto, o) => {
+    window.pedidos.push({ texto, imagens: o.images?.length });
+    if (typeof texto !== "string" || !texto.trim()) invalido("input"); if (new Blob([texto]).size > 262144) throw { code: "prompt_too_large" };
+    if (!(o.signal instanceof AbortSignal)) invalido("signal"); if (o.cache !== false) invalido("cache");
+    if (o.images) {
+      if (window.semImagens) throw { code: "images_unavailable", message: "sem imagens" };
+      if (![...o.images].every(b => b instanceof Blob)) invalido("images");
+      if (window.recusaImagem || o.images.length > 5 || ![...o.images].every(b => /^image\/(jpeg|png|webp|gif)$/.test(b.type) && b.size && b.size < 2e7)) throw { code: "image_rejected", message: "imagem" };
+    }
+    if (window.falhar) throw { code: window.falhar, message: "motivo técnico" };
+    const inteira = "```json\n" + JSON.stringify(responder(texto)) + "\n```", bruto = inteira.slice(0, window.limite || 1e9);
+    o.onText({ text: bruto.slice(0, 400), delta: bruto.slice(0, 400) });
+    await new Promise((ok, erro) => { const t = setTimeout(ok, window.demora || 60); o.signal.addEventListener("abort", () => { clearTimeout(t); erro({ code: "cancelled", message: "" }); }); });
+    if (bruto !== inteira) throw { code: "invalid_json", message: "cut short", text: bruto };
+    return JSON.parse(bruto.slice(bruto.indexOf("{"), bruto.lastIndexOf("}") + 1));
   };
   const downloads = { save: async f => { window.salvos.push(f.filename); return { status: "saved" }; } };
   window.claude = { use: async n => ({ sample, downloads })[n] ?? null };
@@ -104,13 +118,44 @@ const cenarios = {
     return p;
   },
   async "leitura ao vivo pega o erro da IA"() {
-    const p = await abrir(); await p.click("[data-ler]"); await lido(p);
+    const p = await abrir(); p.errosEsperados = true; await p.click("[data-ler]"); await lido(p);
     assert.match(await titulo(p), /não fecha.*9,00/); assert.equal((await p.evaluate(() => window.pedidos[0])).imagens, 2); assert.match(await p.textContent(".equacao"), /39\.091,63/);
     await p.fill("#busca", "tarifa do pacote"); await p.click("tr.l"); assert.match(await p.textContent(".editor"), /não aparece no texto/); await foto(p, "05-ia-errou");
     await p.fill("#f-valor", "89,90"); await tab(p); await espera(p, "#resumo h2", "fecha com");
-    await p.evaluate(() => { window.falhar = "rate_limited"; }); await p.click("[data-ler]"); await espera(p, "#acaoDoc", "Limite de uso atingido"); assert.match(await titulo(p), /fecha com/);
+    await p.evaluate(() => { window.falhar = "rate_limited"; }); await p.click("[data-ler]"); await espera(p, "#acaoDoc", "Muitas leituras seguidas"); assert.match(await titulo(p), /fecha com/);
     // leitura vazia não apaga o que já havia
     await p.evaluate(() => { window.falhar = ""; window.vazio = true; }); await p.click("[data-ler]"); await espera(p, "#acaoDoc", "não encontrou lançamentos"); assert.match(await titulo(p), /fecha com/);
+    return p;
+  },
+  async "resposta cortada vira uma página por vez"() {
+    const p = await abrir(); await p.evaluate(() => { window.limite = 5500; }); await p.click("[data-ler]"); await lido(p);
+    assert.deepEqual(await p.evaluate(() => window.pedidos.map(x => x.imagens)), [2, 1, 1]); assert.equal(await p.locator('[data-doc="e0"]').count(), 1); assert.match(await p.textContent(".equacao"), /25\.413,49/); assert.match(await titulo(p), /9,00/);
+    return p;
+  },
+  async "leitura pela metade avisa e não apaga a inteira"() {
+    const p = await abrir(); p.errosEsperados = true; await p.evaluate(() => { window.limite = 2000; }); await p.click("[data-ler]"); await espera(p, "#acaoDoc", "Código: invalid_json"); assert.match(await titulo(p), /fecha com/); assert.equal(await p.locator("tr.l").count(), 28);
+    await p.setInputFiles("#arquivo", EXTRATO); await espera(p, "#acaoDoc", "Leitura incompleta"); const n = await p.locator("tr.l").count(); assert.ok(n > 2 && n < 26, `${n} aproveitados`); await foto(p, "17-incompleta");
+    await p.click("#abreExportar"); assert.match(await p.textContent("#alertas"), /ficou incompleta/); await p.keyboard.press("Escape");
+    await p.reload(); await espera(p, "#acaoDoc", "Leitura incompleta");
+    await p.setInputFiles("#arquivo", RECIBO); await lido(p); await p.click("[data-doc] >> nth=0"); assert.match(await p.textContent("#acaoDoc"), /Leitura incompleta/);
+    return p;
+  },
+  async "imagem recusada: PDF lê pelo texto, foto explica"() {
+    const p = await abrir(); p.errosEsperados = true; await p.evaluate(() => { window.recusaImagem = true; }); await p.click("[data-ler]"); await lido(p);
+    assert.deepEqual(await p.evaluate(() => window.pedidos.map(x => x.imagens ?? 0)), [2, 0]);
+    await p.click('[data-doc="e2"]'); await p.click("[data-ler]"); await espera(p, "#acaoDoc", "Código: image_rejected"); assert.match(await titulo(p), /Pago fora/);
+    await p.evaluate(() => { window.semImagens = true; }); await p.click("[data-ler]"); await espera(p, "#acaoDoc", "Código: images_unavailable");
+    return p;
+  },
+  async "todo erro mostra o código"() {
+    const p = await abrir(); p.errosEsperados = true;
+    for (const c of ["not_granted", "upstream_error", "session_expired", "refused", "capability_removed"]) { await p.evaluate(c => { window.falhar = c; }, c); await p.click("[data-ler]"); await espera(p, "#acaoDoc", "Código: " + c); assert.doesNotMatch(await p.textContent("#acaoDoc"), /motivo técnico/); }
+    await p.evaluate(() => { window.falhar = "invalid_request"; }); await p.click("[data-ler]"); await espera(p, "#acaoDoc", "invalid_request: motivo técnico"); await foto(p, "18-erro");
+    await p.setViewportSize({ width: 390, height: 844 }); await foto(p, "19-erro-celular");
+    return p;
+  },
+  async "sem Claude, a página diz por quê"() {
+    const p = await abrir({ claude: false }); await espera(p, "#acaoDoc", "não funciona nesta visualização"); assert.equal(await p.locator("[data-ler]").count(), 0);
     return p;
   },
   async "digitar enquanto outra leitura termina"() {
@@ -241,7 +286,7 @@ await Promise.all(Array.from({ length: 4 }, async () => { // quatro por vez, par
     const [nome, rodar] = c; let limite;
     try {
       const p = await Promise.race([rodar(), new Promise((_, e) => { limite = setTimeout(() => e(new Error("passou de 12 s")), 12000); })]);
-      assert.deepEqual(p.erros, [], "erros no console"); await p.context().close(); console.log("ok     ", nome);
+      if (!p.errosEsperados) assert.deepEqual(p.erros, [], "erros no console"); await p.context().close(); console.log("ok     ", nome);
     } catch (e) { falhas++; console.log("FALHOU ", nome, "\n        ", String(e.message).split("\n").slice(0, 8).join("\n         ")); }
     clearTimeout(limite);
   }

@@ -1,7 +1,7 @@
 // O painel do documento original: abas, estado da leitura, zoom e destaque da linha de origem.
 import { $, esc, plural } from "./util.js";
 import { E, conferencia, docPor, lancPor, paginas, tela } from "./estado.js";
-import { leituras, erros, podeLer } from "./leituras.js";
+import { leituras, erros, podeLer, semIA } from "./leituras.js";
 
 const ZOOMS = [1, 1.5, 2, 3];
 let zoom = innerWidth <= 560 ? 2 : 0, noPapel = null;
@@ -18,9 +18,10 @@ export function desenharAbas() {
   if (!d) { acao.innerHTML = ""; return; }
   const lendo = leituras.get(d.id);
   if (lendo) { acao.innerHTML = `<p id="andamento">${esc(lendo.texto)}</p><button data-parar>Parar</button>`; return; }
-  const situ = erros.get(d.id) || { exemplo: "Leitura preparada junto com o exemplo.", ia: "Lido pelo Claude." }[d.origem] || "Ainda não lido.";
+  const erro = erros.get(d.id) || (d.incompleta ? { texto: "Leitura incompleta: confira o que falta no fim." } : null);
+  const situ = erro?.texto || (semIA() && d.origem !== "ia" ? "A leitura ao vivo não funciona nesta visualização. Abra no claude.ai pelo navegador." : "") || { exemplo: "Leitura preparada junto com o exemplo.", ia: "Lido pelo Claude." }[d.origem] || "Ainda não lido.";
   const ler = podeLer(d.id) ? `<button data-ler class="${d.origem === "ia" && !erros.has(d.id) ? "" : "forte"}">${d.origem === "ia" ? "Ler de novo" : d.origem === "exemplo" ? "Ler ao vivo com a IA" : "Ler com a IA"}</button>` : "";
-  acao.innerHTML = `<p${erros.has(d.id) ? ' class="ruim" role="alert"' : ""}>${esc(situ)}</p>${ler}<button class="leve" data-tirar aria-label="Remover ${esc(d.nome)}">Remover</button>`;
+  acao.innerHTML = `<p${erro ? ' class="ruim" role="alert"' : ""}>${esc(situ)}${erro?.detalhe ? ` <small>Código: ${esc(erro.detalhe)}</small>` : ""}</p>${ler}<button class="leve" data-tirar aria-label="Remover ${esc(d.nome)}">Remover</button>`;
 }
 
 export function mostrarDoc({ rolar = true } = {}) {
