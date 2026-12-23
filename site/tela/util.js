@@ -6,6 +6,9 @@ export const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 export const guardar = (onde, chave, valor) => { try { window[onde].setItem(chave, JSON.stringify(valor)); } catch { /* segue sem guardar */ } };
 export const buscar = (onde, chave, padrao) => { try { return JSON.parse(window[onde].getItem(chave)) ?? padrao; } catch { return padrao; } };
 
+// Em tela larga a lista rola dentro do painel: depois de o editor crescer, traz os botões de volta
+export const mostrarEditor = () => { if (matchMedia("(min-width:941px)").matches) document.querySelector("tr.editor")?.scrollIntoView({ block: "nearest" }); };
+
 let relogio;
 export function avisar(texto, { desfazer, tempo = desfazer ? 7000 : 4500 } = {}) {
   const caixa = $("aviso"), botao = caixa.querySelector("button");

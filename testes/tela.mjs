@@ -265,8 +265,8 @@ const cenarios = {
     const [qtd, jpeg] = await p.evaluate(() => new Promise(ok => { const r = indexedDB.open("extrato-conferido"); r.onsuccess = () => { const g = r.result.transaction("paginas").objectStore("paginas").getAll(); g.onsuccess = () => { const b = new Uint8Array(g.result[0].partes[0].imagem.dados); ok([g.result.length, b[0] === 0xff && b[1] === 0xd8]); }; }; }));
     assert.equal(qtd, 1); assert.equal(jpeg, false, "imagem legível no disco");
 // outra aba com os mesmos lançamentos, mas sem a chave
-    const sessao = await p.evaluate(() => sessionStorage.getItem("ec.sessao")), q = await p.context().newPage(); await q.goto(base); await pronto(q);
-    await q.evaluate(x => { sessionStorage.setItem("ec.sessao", x); }, sessao); await q.reload(); await espera(q, "#papel", "não ficou guardada");
+    const sessao = await p.evaluate(() => sessionStorage.getItem("ec.sessao")), q = await p.context().newPage(); await q.goto(base + "estilo.css"); // mesma origem, sem a página rodando para regravar a sessão
+    await q.evaluate(x => { sessionStorage.setItem("ec.sessao", x); }, sessao); await q.goto(base); await espera(q, "#papel", "não ficou guardada");
     return p;
   },
   async "girar a foto muda a tela e o que a IA recebe"() {
@@ -333,6 +333,32 @@ const cenarios = {
     const caixa = await p.evaluate(() => { const [a, b] = ["#esconder", ".doc [data-ler]"].map(s => document.querySelector(s).getBoundingClientRect()); return [Math.abs(a.top + a.height / 2 - b.top - b.height / 2), a.right]; }); assert.ok(caixa[0] < 2 && caixa[1] <= 376, `botões ${caixa}`);
     await p.click("#proxima"); assert.ok(await p.isVisible("#papel")); assert.equal(await p.locator(".risco").count(), 1); await p.click("tr.aberto"); assert.equal(await p.locator("tr.aberto").count(), 0); assert.equal(await p.isVisible("#papel"), false);
     await p.click("#esconder"); assert.ok(await p.isVisible("#papel")); await p.click("#esconder"); await p.click("#proxima"); assert.equal(await p.isVisible("#papel"), false, "respeita quem escondeu");
+    return p;
+  },
+  async "divide um lançamento em contas"() {
+    const p = await abrir(); await p.click("#r-e0-7"); assert.match(await aberto(p), /Aluguel/); await p.click("#b-dividir"); assert.equal(await p.evaluate(() => document.activeElement.id), "f-parte-0"); assert.equal(await pend(p), 9);
+    await p.keyboard.type("juros"); await p.keyboard.press("Enter"); await p.waitForFunction(() => document.activeElement.id === "f-vparte-0"); await p.keyboard.type("80"); await tab(p); await espera(p, "#resto", "4.120,00 em Aluguel"); assert.equal(await pend(p), 8);
+    assert.match(await aberto(p), /Aluguel e mais 1 conta/); assert.match(await titulo(p), /fecha com/); await p.waitForTimeout(50); await foto(p, "29-dividido");
+    await p.click("#b-parte"); await p.click("#b-ok"); assert.match(await aviso(p), /divisão incompleta/); assert.equal(await p.evaluate(() => document.activeElement.id), "f-parte-1"); await p.click("#b-tira-1"); assert.equal(await p.evaluate(() => document.activeElement.id), "b-parte");
+    await p.fill("#f-vparte-0", "5000"); await tab(p); await espera(p, ".editor ul", "Tem que sobrar"); await p.click("#desfazer"); await p.click("#b-ok"); assert.match(await p.textContent("#r-e0-7"), /Conferido/);
+    await p.click("#filtro-contas"); await p.click('tr[data-conta="4.3.02"]'); assert.match(await p.textContent("#rol"), /80,00 nesta conta/); await foto(p, "30-parte-na-conta");
+    await p.reload(); await pronto(p); await p.click("#r-e0-7"); assert.equal(await p.inputValue("#f-vparte-0"), "80,00"); await p.setViewportSize({ width: 340, height: 740 }); await p.locator(".divisao").scrollIntoViewIfNeeded(); await foto(p, "31-dividido-celular");
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rola de lado"); await p.click("#b-tira-0"); assert.ok(await p.isVisible("#b-dividir")); assert.equal(await p.isVisible(".divisao"), false);
+    return p;
+  },
+  async "liga um comprovante à mão"() {
+    const p = await abrir(); await p.click('[data-doc="e2"]'); assert.match(await titulo(p), /fora do extrato/); await p.click("#r-e2-0"); await p.click("#b-ligar"); assert.match(await p.textContent("#li-qual"), /recibo-forno\.jpg, de 14\/11\/2026, R\$ 350,00/); await foto(p, "32-ligar");
+    await p.fill("#li-busca", "marcos"); assert.equal(await p.locator("[data-par]").count(), 1); assert.match(await p.textContent("#li-lista"), /Diferença de R\$ 2\.650,00/); await p.click("[data-par]"); assert.match(await titulo(p), /já está no extrato/); assert.match(await p.textContent("#resumo"), /Você ligou/);
+    assert.match(await p.textContent(".editor"), /O comprovante é de R\$ 350,00 e o pagamento é de R\$ 3\.000,00/); await foto(p, "33-ligado"); assert.ok(await p.evaluate(() => document.querySelector("#b-ok").getBoundingClientRect().bottom <= document.querySelector("#rol").getBoundingClientRect().bottom), "botões à vista depois de ligar"); await p.click("#b-comprovante"); assert.match(await aberto(p), /Marcos/); assert.match(await p.textContent(".editor"), /recibo-forno\.jpg/);
+    await p.reload(); await pronto(p); await p.click("#b-comprovante"); await p.click("#b-separar"); assert.match(await titulo(p), /fora do extrato/); await p.click("#aviso button"); assert.match(await titulo(p), /já está/);
+    return p;
+  },
+  async "confere de uma vez os que não têm alerta"() {
+    const p = await abrir(); const frase = () => p.textContent(".avanco p"); await p.click("#abreExportar"); await p.click("#semAlerta button"); assert.equal(await p.locator("tr.l").count(), 20); assert.match(await p.textContent("#tiraConta"), /Sem alerta/); await foto(p, "34-sem-alerta");
+    await p.keyboard.press("ArrowDown"); await p.keyboard.press("c"); assert.equal(await p.locator("tr.l").count(), 19); assert.equal(await p.locator("tr.aberto").count(), 1, "segue para o próximo sem alerta");
+    await p.fill("#busca", "vendas"); const n = await p.locator("tr.l").count(); assert.ok(n > 1 && n < 19); await p.click("#b-todos"); assert.match(await frase(), new RegExp(`8 pendentes, ${n + 1} conferidos`)); await p.click("#aviso button"); assert.match(await frase(), /8 pendentes, 1 conferido, 19/);
+    await p.fill("#busca", ""); await p.locator("#b-todos").scrollIntoViewIfNeeded(); await foto(p, "35-marcar-todos"); await p.click("#b-todos"); assert.equal(await frase(), "8 pendentes, 20 conferidos"); await p.keyboard.press("Escape");
+    await p.click("#filtro-todos"); assert.equal(await p.locator("#b-todos").count(), 0); assert.equal(await pend(p), 8, "pendente nunca entra");
     return p;
   },
   async "sem documentos"() {

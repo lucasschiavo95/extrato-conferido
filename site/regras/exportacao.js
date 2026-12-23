@@ -3,21 +3,23 @@ import { semAcento } from "./valores.js";
 import { conferir, conferirSaldo } from "./conferencia.js";
 import { contrapartidas } from "./plano.js";
 import { MODELO_PADRAO, emBytes, escreverModelo, lerModelo, linhasDoModelo } from "./modelo.js";
+import { partesDe } from "./divisao.js";
 import { contarCorrecoes } from "./correcoes.js";
 
 // Partida dobrada: saída debita a conta e credita o banco; entrada faz o contrário. Recibo sem par sai do caixa.
+// Lançamento dividido vira uma partida por conta.
 export function partidas(estado) {
   const { situacao, pares, comprovante } = conferir(estado), padrao = contrapartidas(estado.plano, estado.contas);
   const doc = new Map(estado.docs.map(d => [d.id, d])), lanc = new Map(estado.lancs.map(l => [l.id, l])), nome = new Map(estado.plano.map(c => [c.codigo, c.nome]));
-  return estado.lancs.filter(l => !pares.has(l.id)).map(l => {
-    const d = doc.get(l.doc), extrato = d.tipo === "extrato", recibo = lanc.get(comprovante.get(l.id));
+  return estado.lancs.filter(l => !pares.has(l.id)).flatMap(l => {
+    const d = doc.get(l.doc), extrato = d.tipo === "extrato", recibos = [...new Set((comprovante.get(l.id) || []).map(id => doc.get(lanc.get(id).doc).nome))];
     const contra = extrato ? (nome.has(d.contaContabil) ? d.contaContabil : padrao.banco) : padrao.caixa;
-    return {
-      id: l.id, data: l.data, valor: l.valor, sentido: l.sentido, historico: l.historico, conta: l.conta, contaNome: nome.get(l.conta) || "",
-      debito: l.sentido === "D" ? l.conta : contra, credito: l.sentido === "D" ? contra : l.conta,
-      comprovante: recibo ? doc.get(recibo.doc).nome : extrato ? "" : d.nome,
+    return partesDe(l).map(({ conta, valor }) => ({
+      id: l.id, data: l.data, valor, sentido: l.sentido, historico: l.historico, conta, contaNome: nome.get(conta) || "",
+      debito: l.sentido === "D" ? conta : contra, credito: l.sentido === "D" ? contra : conta,
+      comprovante: extrato ? recibos.join(", ") : d.nome,
       situacao: situacao.get(l.id).pendente ? "Pendente" : l.conferido ? "Conferido" : "Sem alerta",
-    };
+    }));
   }).sort((a, b) => (a.data || "").localeCompare(b.data || ""));
 }
 

@@ -6,8 +6,9 @@ import { PLANO_EXEMPLO, aplicarRegras, chaveRegra, contrapartidas, escreverPlano
 import { conferir, conferirSaldo, localizar } from "../site/regras/conferencia.js";
 import { aproveitar, juntarPartes, normalizar } from "../site/regras/resposta.js";
 import { MODELO_PADRAO, emBytes, faltasDoModelo, lerModelo } from "../site/regras/modelo.js";
+import { partesDe } from "../site/regras/divisao.js";
 import { contarCorrecoes, descrever } from "../site/regras/correcoes.js";
-import { foraDoOFX, gerarLancamentos, gerarOFX, gerarTabela, gerarXLSX, nomeBase, partidas } from "../site/regras/exportacao.js";
+import { foraDoOFX, gerarLancamentos, gerarOFX, gerarTabela, gerarXLSX, nomeBase, partidas, totaisPorConta } from "../site/regras/exportacao.js";
 
 const preparada = JSON.parse(fs.readFileSync(new URL("../site/exemplos/leitura-preparada.json", import.meta.url)));
 const plano = lerPlano(PLANO_EXEMPLO);
@@ -114,6 +115,26 @@ test("conta o que foi corrigido depois da leitura", () => {
   lancs[0].valor = 1100; lancs[0].conta = "4.2.02"; lancs[1].conta = "4.2.02"; const c = contarCorrecoes(d, [...lancs.slice(0, 3), lanc("novo", "a", { manual: true })]);
   assert.deepEqual(c, { lidos: 4, valores: 1, datas: 0, sentidos: 0, contas: 2, faltavam: 1, sobravam: 1, intactos: 1 }); assert.equal(descrever(c), "1 valor, 2 contas, 1 lançamento que faltava, 1 lançamento a mais");
   assert.equal(contarCorrecoes(doc("b", "extrato"), []), null); lancs[0].valor = 1000; assert.equal(contarCorrecoes(d, lancs).valores, 0);
+});
+test("lançamento dividido vira uma partida por conta e não muda o saldo nem o OFX", () => {
+  const e = exemplo(), l = e.lancs.find(x => x.valor === 420000), ofx = gerarOFX(e, e.docs[0]), total = ps => ps.reduce((t, p) => t + p.valor, 0), antes = total(partidas(e));
+  l.divisao = [{ conta: "4.3.02", valor: 8000 }, { conta: "4.2.09", valor: 1500 }]; const ps = partidas(e).filter(p => p.id === l.id);
+  assert.deepEqual(ps.map(p => [p.debito, p.credito, p.valor]), [["4.2.01", "1.1.02", 410500], ["4.3.02", "1.1.02", 8000], ["4.2.09", "1.1.02", 1500]]);
+  assert.equal(total(partidas(e)), antes); assert.equal(conferirSaldo(e.docs[0], e.lancs).fecha, true); assert.equal(gerarOFX(e, e.docs[0]), ofx); assert.deepEqual(curtos(e, l.id), []);
+  assert.equal(totaisPorConta(e).find(c => c.conta === "4.3.02").saidas, 8000);
+});
+test("divisão que não fecha trava e sai inteira", () => {
+  for (const divisao of [[{ conta: "", valor: 100 }], [{ conta: "4.3.02", valor: null }], [{ conta: "4.3.02", valor: 420000 }], [{ conta: "9.9", valor: 5 }]]) {
+    const e = exemplo(), l = e.lancs.find(x => x.valor === 420000); Object.assign(l, { divisao, conferido: true });
+    assert.deepEqual(curtos(e, l.id), ["Divisão incompleta"]); assert.equal(conferir(e).situacao.get(l.id).pendente, true); assert.equal(partesDe(l).reduce((t, p) => t + p.valor, 0), 420000);
+  }
+});
+test("comprovante ligado à mão vale com valor diferente, e um pagamento aceita vários", () => {
+  const e = exemplo(), pago = e.lancs.find(x => x.valor === 300000), recibo = e.lancs.at(-1), quantas = partidas(e).length; recibo.par = pago.id;
+  assert.equal(conferir(e).pares.get(recibo.id), pago.id); assert.equal(partidas(e).length, quantas - 1); assert.equal(partidas(e).find(p => p.id === pago.id).comprovante, "recibo-forno.jpg");
+  e.docs.push(doc("r2", "recibo")); e.lancs.push(lanc("outro", "r2", { par: pago.id, valor: 1 })); assert.equal(partidas(e).find(p => p.id === pago.id).comprovante, "recibo-forno.jpg, r2.pdf");
+  recibo.separado = true; assert.equal(conferir(e).pares.has(recibo.id), false); recibo.separado = false; recibo.par = "sumiu"; assert.equal(conferir(e).pares.has(recibo.id), false, "extrato relido: ligação antiga não derruba nada");
+  recibo.par = e.lancs.find(x => x.sentido === "C").id; assert.equal(conferir(e).pares.has(recibo.id), false, "saída não casa com entrada");
 });
 test("OFX: soma confere, FITID é único e o que fica de fora é contado", () => {
   const e = exemplo(), o = gerarOFX(e, e.docs[0]), soma = [...o.matchAll(/<TRNAMT>(-?[\d.]+)/g)].reduce((s, m) => s + Math.round(m[1] * 100), 0), ids = [...o.matchAll(/<FITID>(\S+)/g)].map(m => m[1]);

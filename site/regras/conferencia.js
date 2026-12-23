@@ -1,6 +1,7 @@
 // As conferências que não dependem da IA: origem do valor, saldo, repetição e comprovante casado.
 import { diasEntre, formatar, lerValor } from "./valores.js";
 import { chaveRegra } from "./plano.js";
+import { faltaNaDivisao } from "./divisao.js";
 
 const DIAS_COMPROVANTE = 3;
 const comSinal = l => (l.sentido === "C" ? 1 : -1) * (l.valor || 0);
@@ -27,12 +28,17 @@ export function localizar(lancs, paginas) {
 }
 
 // Recibo pago pela conta é a mesma despesa que já está no extrato: casa os dois para não lançar em dobro.
+// O que a pessoa ligou à mão ("par") vale mesmo com valor diferente, e um pagamento pode ter vários recibos.
 // Devolve Map de id do recibo para id do lançamento do extrato.
 export function casar(docs, lancs) {
   const tipo = new Map(docs.map(d => [d.id, d.tipo])), usados = new Set(), pares = new Map();
   const doExtrato = lancs.filter(l => tipo.get(l.doc) === "extrato" && l.data);
   for (const r of lancs) {
-    if (tipo.get(r.doc) !== "recibo" || r.separado || r.valor == null || !r.data) continue;
+    const e = r.par && !r.separado && tipo.get(r.doc) === "recibo" && lancs.find(x => x.id === r.par);
+    if (e && tipo.get(e.doc) === "extrato" && e.sentido === r.sentido) { usados.add(e.id); pares.set(r.id, e.id); }
+  }
+  for (const r of lancs) {
+    if (pares.has(r.id) || tipo.get(r.doc) !== "recibo" || r.separado || r.valor == null || !r.data) continue;
     const [melhor] = doExtrato
       .filter(e => !usados.has(e.id) && e.sentido === r.sentido && e.valor === r.valor && diasEntre(e.data, r.data) <= DIAS_COMPROVANTE)
       .sort((a, b) => diasEntre(a.data, r.data) - diasEntre(b.data, r.data));
@@ -81,7 +87,8 @@ function acharRepetidos(docs, lancs) {
 export function conferir({ docs, lancs, plano }) {
   const doc = new Map(docs.map(d => [d.id, d])), lanc = new Map(lancs.map(l => [l.id, l]));
   const contas = new Set(plano.map(c => c.codigo));
-  const pares = casar(docs, lancs), comprovante = new Map([...pares].map(([r, e]) => [e, r]));
+  const pares = casar(docs, lancs), comprovante = new Map(); // comprovante: id do extrato para os ids dos seus recibos
+  for (const [r, e] of pares) comprovante.has(e) ? comprovante.get(e).push(r) : comprovante.set(e, [r]);
   const repetidos = acharRepetidos(docs, lancs);
   const saldos = new Map(docs.filter(d => d.tipo === "extrato").map(d => [d.id, conferirSaldo(d, lancs)]));
   const situacao = new Map();
@@ -100,13 +107,15 @@ export function conferir({ docs, lancs, plano }) {
     if (rep) anotar("Repetido", rep.fora ? `O mesmo lançamento aparece em ${rep.fora}. Pode ser o mesmo documento enviado duas vezes.` : "Há outro lançamento igual no mesmo dia. Pode ser cobrança em dobro.");
     if (semConta) anotar("Sem conta", "Falta escolher a conta.");
     else if (!casado && l.duvida) {
-      const recibo = lanc.get(comprovante.get(l.id));
-      anotar("Confirme a conta", recibo ? `O extrato não diz o que foi comprado. O comprovante diz: ${recibo.historico}.` : l.duvida);
+      const recibos = (comprovante.get(l.id) || []).map(id => lanc.get(id).historico);
+      anotar("Confirme a conta", recibos.length ? `O extrato não diz o que foi comprado. O comprovante diz: ${recibos.join("; ")}.` : l.duvida);
     }
+    const divisao = casado ? null : faltaNaDivisao(l, contas);
+    if (divisao) anotar("Divisão incompleta", divisao.texto);
     if (l.ilegivel) anotar("Leitura incerta", l.ilegivel);
     else if (!d.temTexto && !l.manual) anotar("Compare com a foto", "Lido de imagem. Compare data e valor com a foto.");
 
-    const trava = l.valor == null || !l.data || semConta;
+    const trava = l.valor == null || !l.data || semConta || !!divisao;
     situacao.set(l.id, { motivos, trava, pendente: trava || (motivos.length > 0 && !l.conferido) });
   }
   return { situacao, saldos, pares, comprovante, pendentes: lancs.filter(l => situacao.get(l.id).pendente).length };

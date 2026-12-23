@@ -4,6 +4,7 @@ import { E, aoMudar, atualizar, conferencia, desfazer, docPor, ehExemplo, lancPo
 import { desenharAbas, ligarDocumento, mostrarDoc, recolherDoc } from "./documento.js";
 import { desenharLista, desenharResumo, irParaDocumento, ligarLista, limparBusca, proximaPendencia, selecionar } from "./lista.js";
 import { abrirDados, abrirExportar, definirDownloads, ligarDialogos } from "./dialogos.js";
+import { ligarLigar } from "./ligar.js";
 import { definirIA, erros, ler, leituras, parar, temIA } from "./leituras.js";
 import { buscarPaginas, guardarPaginas, limparAntigas } from "../leitura/imagens.js";
 import { ErroDeArquivo, abrirArquivo, impressaoDigital } from "../leitura/arquivo.js";
@@ -54,7 +55,7 @@ function voltar() { if (desfazer()) { mostrarDoc(); avisar("Desfeito."); } }
 
 // ---------- exemplo ----------
 // O que a pessoa pode ter mudado no exemplo. Serve para saber se há o que recomeçar.
-const assinatura = ({ docs, lancs }) => JSON.stringify([docs.map(d => [d.id, d.tipo, d.origem, d.meta]), lancs.map(l => [l.id, l.data, l.valor, l.sentido, l.historico, l.conta, l.conferido, !!l.separado])]);
+const assinatura = ({ docs, lancs }) => JSON.stringify([docs.map(d => [d.id, d.tipo, d.origem, d.meta]), lancs.map(l => [l.id, l.data, l.valor, l.sentido, l.historico, l.conta, l.conferido, !!l.separado, l.par ?? null, l.divisao ?? null])]);
 let exemploIntacto = "";
 async function montarExemplo() {
   const { documentos } = await (await fetch("./exemplos/leitura-preparada.json")).json(), docs = [], lancs = [];
@@ -111,7 +112,7 @@ async function recuperarImagens(recuperado) {
 }
 
 // ---------- ligações ----------
-ligarDocumento(); ligarLista(abrirExportar); ligarDialogos();
+ligarDocumento(); ligarLista(abrirExportar); ligarDialogos(); ligarLigar();
 $("enviar").onclick = () => $("arquivo").click();
 $("arquivo").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) receber(f); };
 $("desfazer").onclick = voltar; $("volta").onclick = abrirExemplo;

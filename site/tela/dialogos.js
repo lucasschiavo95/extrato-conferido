@@ -2,7 +2,7 @@
 import { $, avisar, esc, plural } from "./util.js";
 import { E, conferencia, contagem, contaPor, desfazer, docPor, faltaLer, mudar, salvarPlano, tela } from "./estado.js";
 import { htmlSeletor, ligarSeletor } from "./seletor.js";
-import { proximaPendencia, textoPendencias } from "./lista.js";
+import { proximaPendencia, revisarLivres, textoPendencias } from "./lista.js";
 import { PLANO_EXEMPLO, contrapartidas, escreverPlano, lerPlano } from "../regras/plano.js";
 import { dataBR, formatar, lerData, lerSaldo, semAcento } from "../regras/valores.js";
 import { abrirFormato, ligarFormato, resumoDoFormato } from "./formato.js";
@@ -33,7 +33,7 @@ export function abrirExportar() {
   $("alertas").innerHTML = alertas.map(a => `<li>${a}</li>`).join(""); $("alertas").hidden = !alertas.length; $("tudoCerto").hidden = !!alertas.length;
   $("nomeArquivo").textContent = nomeBase(E);
   $("csv").textContent = `Baixar .${E.modelo.extensao}`; $("formatoAtual").textContent = resumoDoFormato(E.modelo) || "Data, débito, crédito, valor e histórico, separados por ponto e vírgula.";
-  const { semAlerta } = contagem(); $("semAlerta").textContent = semAlerta ? `${plural(semAlerta, "lançamento sem alerta não foi revisado", "lançamentos sem alerta não foram revisados")} por ninguém. Na planilha, a coluna Situação mostra quais são.` : "";
+  const { semAlerta } = contagem(); $("semAlerta").innerHTML = semAlerta ? `${plural(semAlerta, "lançamento sem alerta não foi revisado", "lançamentos sem alerta não foram revisados")} por ninguém. Na planilha, a coluna Situação mostra quais são. <button class="elo" data-livres>Revisar agora</button>` : "";
   $("correcoes").textContent = textoCorrecoes(pendentes); $("correcoes").hidden = !$("correcoes").textContent;
   for (const id of ["xlsx", "csv", "zip"]) $(id).disabled = !downloads;
   $("zip").disabled ||= !extratos.length;
@@ -118,6 +118,7 @@ export function ligarDialogos() {
   for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", e => { if (e.target === d) d.close(); }); // clique fora fecha
   $("abreExportar").onclick = abrirExportar; $("abrePlano").onclick = abrirPlano;
   $("alertas").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("dExportar").close(); b.dataset.plano !== undefined ? abrirPlano() : proximaPendencia(null); };
+  $("semAlerta").onclick = e => { if (e.target.matches("button")) { $("dExportar").close(); revisarLivres(); } };
   $("xlsx").onclick = () => salvar("xlsx", gerarXLSX); $("csv").onclick = () => salvar(E.modelo.extensao, gerarLancamentos); $("zip").onclick = () => salvar("zip", gerarPacote); $("copiar").onclick = copiar;
   ligarFormato(); $("mudaFormato").onclick = () => { $("dExportar").close(); abrirFormato(abrirExportar); };
   $("plano").addEventListener("input", desenharContrapartidas); $("salvaPlano").onclick = gravarPlano;

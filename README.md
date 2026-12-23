@@ -13,6 +13,9 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 - Mostra o total por conta, igual ao da planilha, antes de exportar.
 - Gira foto deitada, aceita print colado com Ctrl+V e separa a lista por documento.
 - Aponta o mesmo documento enviado duas vezes e evita lançar em dobro o comprovante que já está no extrato.
+- Liga à mão um comprovante a um pagamento, mesmo com valor diferente, e mostra a diferença.
+- Divide um lançamento em mais de uma conta, como boleto com juros, sem mudar o saldo nem o OFX.
+- Separa o que alguém conferiu do que só não gerou alerta, e permite revisar o restante de uma vez.
 - Aprende a conta escolhida para cada pessoa ou empresa e aceita o plano de contas do escritório.
 - Exporta Excel, OFX e um arquivo de lançamentos em partida dobrada, com colunas, separador, datas, código reduzido e codificação à escolha.
 - Conta o que foi corrigido depois da leitura da IA, por documento.
@@ -23,6 +26,7 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 - Integração direta com sistema contábil. O formato do arquivo é configurável, mas ainda não foi importado em nenhum.
 - WhatsApp, cobrança de documentos e nota fiscal eletrônica.
 - Cálculo de imposto ou retenção.
+- Divisão com parte no sentido contrário, como venda no cartão com a taxa já descontada ou boleto com desconto.
 
 ## Cuidado com dados
 
@@ -46,7 +50,7 @@ A demo é para documentos fictícios. O arquivo enviado vai para o Claude pela c
 
 Sem etapa de build: são módulos JavaScript servidos como estão.
 
-- `site/regras/`: valores, plano de contas, conferências, resposta da IA, formato do arquivo, contagem de correções e exportação. Não conhece tela nem IA.
+- `site/regras/`: valores, plano de contas, conferências, divisão em contas, resposta da IA, formato do arquivo, contagem de correções e exportação. Não conhece tela nem IA.
 - `site/leitura/`: abre PDF e foto (`arquivo.js`), pede a leitura ao Claude (`ia.js`) e guarda e gira as imagens (`imagens.js`).
 - `site/tela/`: estado com desfazer, documento, lista, seletor de conta, janelas e fila de leitura. `app.js` liga tudo.
 - `site/exemplos/`: documentos fictícios, criados por `ferramentas/gerar_exemplos.py`.
