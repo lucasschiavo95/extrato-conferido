@@ -3,9 +3,12 @@ import { $, avisar, esc, plural } from "./util.js";
 import { E, conferencia, contaPor, desfazer, docPor, faltaLer, mudar, salvarPlano, tela } from "./estado.js";
 import { htmlSeletor, ligarSeletor } from "./seletor.js";
 import { proximaPendencia, textoPendencias } from "./lista.js";
-import { PLANO_EXEMPLO, contrapartidas, lerPlano } from "../regras/plano.js";
+import { PLANO_EXEMPLO, contrapartidas, escreverPlano, lerPlano } from "../regras/plano.js";
 import { dataBR, formatar, lerData, lerSaldo, semAcento } from "../regras/valores.js";
-import { foraDoOFX, gerarCSV, gerarOFX, gerarTabela, gerarXLSX, gerarZip, nomeBase } from "../regras/exportacao.js";
+import { abrirFormato, ligarFormato, resumoDoFormato } from "./formato.js";
+import { contarCorrecoes, descrever } from "../regras/correcoes.js";
+import { faltasDoModelo } from "../regras/modelo.js";
+import { foraDoOFX, gerarLancamentos, gerarOFX, gerarTabela, gerarXLSX, gerarZip, nomeBase, partidas } from "../regras/exportacao.js";
 
 let downloads = null;
 export const definirDownloads = d => { downloads = d; };
@@ -23,14 +26,23 @@ export function abrirExportar() {
   }
   if (extratos.some(d => !contaPor(d.contaContabil)) && !contas.banco) alertas.push(`Falta dizer qual é a conta do banco. <button class="elo" data-plano>Abrir plano de contas</button>`);
   if (!contas.caixa && E.lancs.some(l => docPor(l.doc).tipo === "recibo" && !pares.has(l.id))) alertas.push(`Falta dizer qual é a conta do caixa. <button class="elo" data-plano>Abrir plano de contas</button>`);
+  const semReduzido = faltasDoModelo(partidas(E), E.modelo, E.plano).length;
+  if (semReduzido) alertas.push(`${plural(semReduzido, "conta usada está", "contas usadas estão")} sem código reduzido. <button class="elo" data-plano>Abrir plano de contas</button>`);
   if (!downloads) alertas.push("Baixar arquivos não funciona nesta visualização. Use Copiar tabela e cole na sua planilha.");
 
   $("alertas").innerHTML = alertas.map(a => `<li>${a}</li>`).join(""); $("alertas").hidden = !alertas.length; $("tudoCerto").hidden = !!alertas.length;
   $("nomeArquivo").textContent = nomeBase(E);
+  $("csv").textContent = `Baixar .${E.modelo.extensao}`; $("formatoAtual").textContent = resumoDoFormato(E.modelo) || "Data, débito, crédito, valor e histórico, separados por ponto e vírgula.";
+  $("correcoes").textContent = textoCorrecoes(pendentes); $("correcoes").hidden = !$("correcoes").textContent;
   for (const id of ["xlsx", "csv", "zip"]) $(id).disabled = !downloads;
   $("zip").disabled ||= !extratos.length;
   $("erroExportar").textContent = "";
   $("dExportar").showModal();
+}
+function textoCorrecoes(pendentes) {
+  const medidas = E.docs.map(d => contarCorrecoes(d, E.lancs)).filter(Boolean); if (!medidas.length) return "";
+  const t = medidas.reduce((a, b) => Object.fromEntries(Object.keys(a).map(k => [k, a[k] + b[k]]))), mudou = descrever(t);
+  return `A IA leu ${plural(t.lidos, "lançamento", "lançamentos")}. ${mudou ? `${t.intactos} ${t.intactos === 1 ? "ficou" : "ficaram"} sem mudança. Correções: ${mudou}.` : "Nenhuma correção até agora."}${pendentes ? " Ainda há pendentes para conferir." : ""}`;
 }
 async function salvar(extensao, gerar) {
   const filename = `${nomeBase(E)}.${extensao}`;
@@ -38,7 +50,7 @@ async function salvar(extensao, gerar) {
   catch (e) { $("erroExportar").textContent = { declined: "Download cancelado.", rate_limited: "Já há um download em andamento. Tente em instantes." }[e?.code] || "Não foi possível baixar aqui. Use Copiar tabela."; }
 }
 function gerarPacote(estado) {
-  const base = nomeBase(estado), itens = [[`${base}.xlsx`, gerarXLSX(estado)], [`${base}.csv`, gerarCSV(estado)]], usados = new Set();
+  const base = nomeBase(estado), itens = [[`${base}.xlsx`, gerarXLSX(estado)], [`${base}.${estado.modelo.extensao}`, gerarLancamentos(estado)]], usados = new Set();
   for (const d of comLancamentos()) {
     const ofx = gerarOFX(estado, d); if (!ofx) continue;
     const raiz = semAcento(d.nome).replace(/\.\w+$/, "").replace(/[^\w-]+/g, "-") || "extrato";
@@ -66,7 +78,7 @@ function desenharRegras() {
   $("regras").innerHTML = regras.map(([k, c]) => `<li><span>${esc(k.slice(2))} <i>${k[0] === "C" ? "entrada" : "saída"}</i></span><span>${esc(contaPor(c)?.nome || `${c}, fora do plano`)}</span><button class="leve" data-esquecer="${esc(k)}" aria-label="Esquecer ${esc(k.slice(2))}">Esquecer</button></li>`).join("");
 }
 export function abrirPlano() {
-  $("plano").value = E.plano.map(c => `${c.codigo};${c.nome}`).join("\n"); escolhidas = { ...E.contas }; $("erroPlano").textContent = "";
+  $("plano").value = escreverPlano(E.plano); escolhidas = { ...E.contas }; $("erroPlano").textContent = "";
   desenharContrapartidas(); desenharRegras(); $("dPlano").showModal(); $("plano").setSelectionRange(0, 0); $("plano").scrollTop = 0;
 }
 function gravarPlano() {
@@ -105,7 +117,8 @@ export function ligarDialogos() {
   for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", e => { if (e.target === d) d.close(); }); // clique fora fecha
   $("abreExportar").onclick = abrirExportar; $("abrePlano").onclick = abrirPlano;
   $("alertas").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("dExportar").close(); b.dataset.plano !== undefined ? abrirPlano() : proximaPendencia(null); };
-  $("xlsx").onclick = () => salvar("xlsx", gerarXLSX); $("csv").onclick = () => salvar("csv", gerarCSV); $("zip").onclick = () => salvar("zip", gerarPacote); $("copiar").onclick = copiar;
+  $("xlsx").onclick = () => salvar("xlsx", gerarXLSX); $("csv").onclick = () => salvar(E.modelo.extensao, gerarLancamentos); $("zip").onclick = () => salvar("zip", gerarPacote); $("copiar").onclick = copiar;
+  ligarFormato(); $("mudaFormato").onclick = () => { $("dExportar").close(); abrirFormato(abrirExportar); };
   $("plano").addEventListener("input", desenharContrapartidas); $("salvaPlano").onclick = gravarPlano;
   $("planoPadrao").onclick = () => { $("plano").value = PLANO_EXEMPLO; escolhidas = {}; desenharContrapartidas(); };
   $("regras").onclick = e => { const k = e.target.dataset.esquecer; if (k) { mudar(() => { delete E.regras[k]; }); desenharRegras(); } };

@@ -52,15 +52,16 @@
   <ul class="alertas" id="alertas"></ul>
   <p class="certo" id="tudoCerto">Tudo conferido e o saldo fecha.</p>
   <div class="opcao"><div><h3>Planilha Excel</h3><p>Lançamentos com débito e crédito, resumo por conta e conferência do saldo.</p></div><button id="xlsx" class="forte">Baixar .xlsx</button></div>
-  <div class="opcao"><div><h3>CSV de lançamentos</h3><p>Data, débito, crédito, valor e histórico, separados por ponto e vírgula.</p></div><button id="csv">Baixar .csv</button></div>
-  <div class="opcao"><div><h3>Pacote com OFX</h3><p>Um OFX por extrato, com a planilha e o CSV juntos. O OFX não leva a conta escolhida nem os recibos.</p></div><button id="zip">Baixar .zip</button></div>
+  <div class="opcao"><div><h3>Arquivo de lançamentos</h3><p id="formatoAtual"></p><button class="elo" id="mudaFormato">Mudar o formato para o seu sistema</button></div><button id="csv">Baixar .csv</button></div>
+  <div class="opcao"><div><h3>Pacote com OFX</h3><p>Um OFX por extrato, com a planilha e os lançamentos juntos. O OFX não leva a conta escolhida nem os recibos.</p></div><button id="zip">Baixar .zip</button></div>
+  <p class="sub" id="correcoes"></p>
   <p class="ruim" id="erroExportar" role="alert"></p>
   <div class="acoes"><button data-fecha>Fechar</button><button class="leve" id="copiar">Copiar tabela</button></div>
 </dialog>
 
 <dialog id="dPlano" aria-labelledby="tPlano">
   <h2 id="tPlano">Plano de contas</h2>
-  <p class="sub">Cole o plano do escritório, uma conta por linha, no formato código;nome. Fica salvo só neste navegador.</p>
+  <p class="sub">Cole o plano do escritório, uma conta por linha, no formato código;nome. Se o sistema usa código reduzido, escreva código;nome;reduzido. Fica salvo só neste navegador.</p>
   <textarea id="plano" spellcheck="false" aria-label="Plano de contas"></textarea>
   <p class="sub" id="planoQtd"></p>
   <h3>Contrapartida dos lançamentos</h3>
@@ -68,6 +69,17 @@
   <details><summary id="regrasTitulo"></summary><p class="sub">Quando você troca a conta de um lançamento, a escolha vale para os próximos da mesma pessoa ou empresa.</p><ul class="regras" id="regras"></ul></details>
   <p class="ruim" id="erroPlano" role="alert"></p>
   <div class="acoes"><button class="forte" id="salvaPlano">Salvar</button><button data-fecha>Cancelar</button><button class="leve" id="planoPadrao">Usar o plano de exemplo</button></div>
+</dialog>
+
+<dialog id="dFormato" aria-labelledby="tFormato">
+  <h2 id="tFormato">Formato do arquivo</h2>
+  <p class="sub">Monte como o seu sistema contábil pede. O manual de importação dele diz a ordem das colunas.</p>
+  <h3>Prévia</h3>
+  <pre id="fo-previa" tabindex="0" aria-label="Prévia do arquivo"></pre>
+  <p class="ruim" id="fo-falta" role="status"></p>
+  <div class="formato"><div><h3>Colunas, na ordem</h3><ol id="fo-colunas"></ol><select id="fo-nova" aria-label="Acrescentar coluna"></select></div>
+  <div><h3>Como escrever</h3><div class="dupla" id="fo-opcoes"></div><label class="marcar"><input type="checkbox" id="fo-cabecalho"> Primeira linha com o nome das colunas</label></div></div>
+  <div class="acoes"><button class="forte" id="fo-salva">Salvar formato</button><button data-fecha>Cancelar</button><button class="leve" id="fo-padrao">Voltar ao padrão</button></div>
 </dialog>
 
 <dialog id="dDados" aria-labelledby="tituloDados">

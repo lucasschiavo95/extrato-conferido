@@ -14,12 +14,13 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 - Gira foto deitada, aceita print colado com Ctrl+V e separa a lista por documento.
 - Aponta o mesmo documento enviado duas vezes e evita lançar em dobro o comprovante que já está no extrato.
 - Aprende a conta escolhida para cada pessoa ou empresa e aceita o plano de contas do escritório.
-- Exporta Excel, CSV em partida dobrada e OFX.
+- Exporta Excel, OFX e um arquivo de lançamentos em partida dobrada, com colunas, separador, datas, código reduzido e codificação à escolha.
+- Conta o que foi corrigido depois da leitura da IA, por documento.
 
 ## O que ficou de fora, de propósito
 
 - Login, vários clientes e histórico. Os lançamentos ficam só na aba aberta: sobrevivem a recarregar e somem ao fechar. As imagens são guardadas cifradas no navegador, com a chave só na aba, e apagadas em outra visita depois de 12 horas.
-- Integração com sistema contábil. O CSV é genérico.
+- Integração direta com sistema contábil. O formato do arquivo é configurável, mas ainda não foi importado em nenhum.
 - WhatsApp, cobrança de documentos e nota fiscal eletrônica.
 - Cálculo de imposto ou retenção.
 
@@ -45,7 +46,7 @@ A demo é para documentos fictícios. O arquivo enviado vai para o Claude pela c
 
 Sem etapa de build: são módulos JavaScript servidos como estão.
 
-- `site/regras/`: valores, plano de contas, conferências, resposta da IA e exportação. Não conhece tela nem IA.
+- `site/regras/`: valores, plano de contas, conferências, resposta da IA, formato do arquivo, contagem de correções e exportação. Não conhece tela nem IA.
 - `site/leitura/`: abre PDF e foto (`arquivo.js`), pede a leitura ao Claude (`ia.js`) e guarda e gira as imagens (`imagens.js`).
 - `site/tela/`: estado com desfazer, documento, lista, seletor de conta, janelas e fila de leitura. `app.js` liga tudo.
 - `site/exemplos/`: documentos fictícios, criados por `ferramentas/gerar_exemplos.py`.

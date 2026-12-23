@@ -22,7 +22,7 @@ export function ligarSeletor(campo, plano, atual, aoEscolher) {
   }
   function mostrar(filtro) {
     const termos = chave(filtro).split(/\s+/).filter(Boolean);
-    achadas = plano.filter(c => termos.every(t => chave(rotulo(c)).includes(t))).slice(0, LIMITE);
+    achadas = plano.filter(c => termos.every(t => chave(`${rotulo(c)} ${c.reduzido || ""}`).includes(t))).slice(0, LIMITE);
     foco = filtro ? 0 : achadas.findIndex(c => c.codigo === atual);
     lista.innerHTML = achadas.map((c, i) => `<li id="${campo.id}-${i}" role="option" data-i="${i}" aria-selected="${c.codigo === atual}"><b>${esc(c.codigo)}</b> ${esc(c.nome)}</li>`).join("") || `<li class="sub">Nenhuma conta com esse nome</li>`;
     lista.hidden = false; campo.setAttribute("aria-expanded", "true");

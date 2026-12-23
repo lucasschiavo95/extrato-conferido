@@ -55,7 +55,7 @@ function claudeSimulado({ documentos }) {
     if (bruto !== inteira) throw { code: "invalid_json", message: "cut short", text: bruto };
     return JSON.parse(bruto.slice(bruto.indexOf("{"), bruto.lastIndexOf("}") + 1));
   };
-  const downloads = { save: async f => { window.salvos.push(f.filename); return { status: "saved" }; } };
+  const downloads = { save: async f => { window.salvos.push(f.filename); window.ultimo = f.data; return { status: "saved" }; } };
   window.claude = { use: async n => ({ sample, downloads })[n] ?? null };
 }
 
@@ -291,6 +291,26 @@ const cenarios = {
   async "lista separa os documentos"() {
     const p = await abrir(); assert.equal(await p.locator("tr.grupo").count(), 3); await p.click('[data-doc="e2"]'); await p.waitForTimeout(100);
     const [grupo, rol] = await p.evaluate(() => [document.querySelector("#g-e2").getBoundingClientRect(), document.querySelector("#rol").getBoundingClientRect()].map(r => [r.top, r.bottom])); assert.ok(grupo[0] >= rol[0] && grupo[1] <= rol[1], "título do documento à vista");
+    return p;
+  },
+  async "monta o formato do sistema contábil"() {
+    const p = await abrir(); await p.click("#abreExportar"); await p.click("#mudaFormato"); assert.match(await p.textContent("#fo-previa"), /^\ufeff?Data;Conta débito/); await foto(p, "23-formato");
+    await p.click('[aria-label="Tirar Situação"]'); await p.click('[aria-label="Tirar Comprovante"]'); await p.click('[aria-label="Subir Valor"]'); assert.equal(await p.evaluate(() => document.activeElement.id), "fo-sobe-2");
+    await p.selectOption("#fo-nova", "fixo"); await p.keyboard.type("LOTE1"); assert.match(await p.textContent("#fo-previa"), /LOTE1$/);
+    await p.selectOption("#fo-separador", "|"); await p.selectOption("#fo-data", "ddmmaaaa"); await p.selectOption("#fo-letras", "ansi"); await p.selectOption("#fo-extensao", "txt"); await p.uncheck("#fo-cabecalho");
+    await p.selectOption("#fo-codigo", "reduzido"); assert.match(await p.textContent("#fo-falta"), /Sem código reduzido/); await p.selectOption("#fo-codigo", "numeros"); assert.equal(await p.textContent("#fo-falta"), "");
+    assert.equal((await p.textContent("#fo-previa")).split("\n")[0].trim(), "03112026|1102|2.318,40|3101|Vendas no cartão de débito|LOTE1"); await p.click("#fo-salva"); await p.waitForSelector("#dExportar[open]");
+    assert.match(await p.textContent("#formatoAtual"), /Formato próprio: Data, Conta débito, Valor/); await p.click("text=Baixar .txt"); await p.waitForSelector("#dExportar", { state: "hidden" });
+    const [nome, texto] = await p.evaluate(() => [window.salvos.at(-1), new TextDecoder("windows-1252").decode(window.ultimo)]); assert.match(nome, /\.txt$/); assert.match(texto, /^03112026\|1102\|2\.318,40\|3101\|Vendas no cartão de débito\|LOTE1\r\n/);
+    await p.reload(); await pronto(p); await p.click("#abreExportar"); await p.click("#mudaFormato"); assert.match(await p.textContent("#fo-previa"), /LOTE1/); await p.click("#fo-padrao"); await p.click("#fo-salva"); await p.waitForSelector("#dExportar[open]"); assert.equal(await p.textContent("#csv"), "Baixar .csv");
+    await p.click("#mudaFormato"); await p.setViewportSize({ width: 340, height: 640 }); await foto(p, "24-formato-celular");
+    assert.ok(await p.evaluate(() => { const d = document.querySelector("#dFormato"); return d.scrollWidth <= d.clientWidth + 1; }), "janela rola de lado"); await p.keyboard.press("Escape"); await p.waitForSelector("#dExportar[open]");
+    return p;
+  },
+  async "conta as correções feitas na leitura da IA"() {
+    const p = await abrir(); await p.click("#abreExportar"); assert.equal(await p.isVisible("#correcoes"), false, "exemplo pronto não é medição"); await p.keyboard.press("Escape");
+    await p.click("[data-ler]"); await lido(p); await p.click("#abreExportar"); assert.match(await p.textContent("#correcoes"), /leu 26 lançamentos\. Nenhuma correção até agora/); await p.keyboard.press("Escape");
+    await p.fill("#f-valor", "89,90"); await tab(p); await espera(p, "#resumo h2", "fecha com"); await p.reload(); await pronto(p); await p.click("#abreExportar"); assert.match(await p.textContent("#correcoes"), /25 ficaram sem mudança\. Correções: 1 valor\. Ainda há pendentes/); await foto(p, "25-correcoes");
     return p;
   },
   async "sem documentos"() {

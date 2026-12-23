@@ -1,6 +1,7 @@
 // O estado da conferência, com desfazer e com o que sobrevive a recarregar a página.
 // Plano e regras ficam no navegador. Lançamentos ficam só nesta aba e somem quando ela fecha.
-import { PLANO_EXEMPLO, lerPlano } from "../regras/plano.js";
+import { PLANO_EXEMPLO, escreverPlano, lerPlano } from "../regras/plano.js";
+import { lerModelo } from "../regras/modelo.js";
 import { conferir } from "../regras/conferencia.js";
 import { buscar, guardar } from "./util.js";
 
@@ -10,6 +11,7 @@ export const E = {
   plano: planoSalvo.length ? planoSalvo : lerPlano(PLANO_EXEMPLO),
   contas: buscar("localStorage", "ec.contas", {}),
   regras: buscar("localStorage", "ec.regras", {}),
+  modelo: lerModelo(buscar("localStorage", "ec.modelo", null)), // formato do arquivo de lançamentos
 };
 export const tela = { doc: null, sel: null, filtro: "todos", busca: "", conta: null }; // conta: mostra só os lançamentos dela
 export const paginas = new Map(); // imagens dos documentos: grandes demais para guardar junto
@@ -58,10 +60,11 @@ export function desfazer() {
 }
 export function salvarPlano(plano, contas) {
   Object.assign(E, { plano, contas });
-  guardar("localStorage", "ec.plano", plano.map(c => `${c.codigo};${c.nome}`).join("\n"));
+  guardar("localStorage", "ec.plano", escreverPlano(plano));
   guardar("localStorage", "ec.contas", contas);
   atualizar();
 }
+export function salvarModelo(modelo) { E.modelo = modelo; guardar("localStorage", "ec.modelo", modelo); }
 export function restaurar(salvo) {
   const s = Array.isArray(salvo?.docs) && salvo.docs.length ? salvo : buscar("sessionStorage", "ec.sessao", null);
   if (!Array.isArray(s?.docs) || !Array.isArray(s.lancs) || !s.docs.length) return false;

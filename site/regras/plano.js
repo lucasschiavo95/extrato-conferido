@@ -28,11 +28,13 @@ export const PLANO_EXEMPLO = `1.1.01;Caixa
 export function lerPlano(texto) {
   const contas = new Map();
   for (const linha of String(texto).split(/\r?\n/)) {
-    const m = linha.trim().match(/^([\w.\-]+)\s*[;,\t]\s*(.+)$/);
-    if (m && !contas.has(m[1])) contas.set(m[1], { codigo: m[1], nome: m[2].trim() });
+    const m = linha.trim().match(/^([\w.\-]+)\s*[;,\t]\s*(.+?)(?:\s*[;\t]\s*(\d+))?$/); // código;nome ou código;nome;reduzido
+    if (m && !contas.has(m[1])) contas.set(m[1], { codigo: m[1], nome: m[2].trim(), ...(m[3] ? { reduzido: m[3] } : {}) });
   }
   return [...contas.values()];
 }
+
+export const escreverPlano = plano => plano.map(c => [c.codigo, c.nome, c.reduzido].filter(Boolean).join(";")).join("\n");
 
 // Contrapartida de cada lançamento: o banco para extrato, o caixa para recibo pago em dinheiro.
 // Usa o que a pessoa escolheu; sem escolha válida, procura pelo nome no plano.

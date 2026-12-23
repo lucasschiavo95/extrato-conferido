@@ -14,13 +14,14 @@ export function normalizar(resposta, doc, novoId) {
   const ultima = doc.paginas?.length || 1;
   const lancs = (Array.isArray(r.lancamentos) ? r.lancamentos : []).filter(l => l && typeof l === "object").map(l => {
     const sentido = lerSentido(l.sentido);
-    return {
+    const lanc = {
       id: novoId(), doc: doc.id, pagina: Math.min(Math.max(parseInt(l.pagina) || 1, 1), ultima), linha: parseInt(l.linha) || null,
       data: lerData(l.data), valor: lerValor(l.valor), sentido: sentido || "D",
       historico: texto(l.historico) || "Sem descrição", contraparte: texto(l.contraparte, 80), conta: texto(l.conta_codigo, 20), duvida: texto(l.duvida, 240),
       ilegivel: texto(l.ilegivel, 240) || (sentido ? "" : "Não ficou claro se é entrada ou saída."),
       saldoApos: saldo(l.saldo_apos), conferido: false,
     };
+    return { ...lanc, lido: { valor: lanc.valor, data: lanc.data, sentido: lanc.sentido, conta: lanc.conta } }; // para contar as correções depois
   });
   return { tipo: r.tipo === "extrato" ? "extrato" : "recibo", meta, lancs };
 }

@@ -118,12 +118,19 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin-inline: 8px
 dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 22px; border: 1.5px solid var(--tinta); border-radius: 14px; background: var(--fundo); color: var(--tinta) }
 dialog::backdrop { background: #0008 }
 dialog h2 { margin-bottom: 4px; overflow-wrap: anywhere } dialog h3 { margin-top: 14px }
-.opcao { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--linha) } .opcao h3 { margin: 0 } .opcao p { font-size: 14px; color: var(--sub) } .opcao button { flex: none }
+.opcao { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--linha) } .opcao h3 { margin: 0 } .opcao p { font-size: 14px; color: var(--sub) } .opcao > button { flex: none }
 .alertas { margin: 14px 0; padding: 10px 14px 10px 32px; background: var(--campo); border-radius: 8px } .certo { margin: 12px 0; color: var(--bom); font-weight: 600 }
 .dupla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px } .cheio { grid-column: 1 / -1 }
 textarea { min-height: 190px; margin: 12px 0 4px; font: 14px/1.5 ui-monospace, monospace }
 details { margin-top: 14px } summary { cursor: pointer; font-weight: 600; min-height: 32px }
 .regras { list-style: none; margin: 6px 0 0; padding: 0 } .regras li { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: center; border-top: 1px solid var(--linha) } .regras i { font-style: normal; color: var(--sub); font-size: 13px }
+
+#dFormato { width: min(860px, calc(100vw - 32px)) } #dFormato h3 { margin-bottom: 8px }
+pre { margin: 0 0 6px; padding: 10px 12px; overflow-x: auto; background: var(--claro); border-radius: 8px; font: 13px/1.6 ui-monospace, monospace }
+.formato { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 28px } .formato .dupla { margin: 0 }
+.formato ol { list-style: none; margin: 0 0 8px; padding: 0 } .formato li { display: flex; align-items: center; min-height: 44px; border-bottom: 1px solid var(--linha) } .formato li span { flex: 1; overflow-wrap: anywhere }
+.formato li button { min-width: 40px; min-height: 40px; padding: 0; border: 0; background: none; font-size: 18px } .formato li input { min-height: 38px }
+.marcar { display: flex; align-items: center; gap: 10px; margin-top: 14px; min-height: 44px; font-size: 15px; font-weight: 500; cursor: pointer } .marcar input { width: 20px; min-height: 20px; margin: 0; accent-color: var(--marca) }
 
 @media (hover: none) { .teclas { display: none } }
 @media (max-width: 940px) {
@@ -149,7 +156,8 @@ details { margin-top: 14px } summary { cursor: pointer; font-weight: 600; min-he
   .col-c { display: none } .conta-c { display: block }
   th:first-child, td:first-child { padding-inline-start: 16px; width: 58px } th:last-child, td:last-child { padding-inline-end: 16px }
   .editor > td { padding-inline: 16px } .form > *, .form .w3 { grid-column: span 6 } .form .meio { grid-column: span 3 } .editor .forte { flex: 1 1 100% }
-  .opcao { display: block } .opcao button { width: 100%; margin-top: 10px }
+  .formato { grid-template-columns: minmax(0, 1fr) }
+  .opcao { display: block } .opcao > button { width: 100%; margin-top: 10px }
   .abas { padding-top: 8px } .acaoDoc { padding-block: 4px; flex-wrap: nowrap; font-size: 13px } .acaoDoc p { flex: 1 1 0; line-height: 1.3 } .acaoDoc p:not([role], #andamento) { display: none } .acaoDoc:has([role]) { flex-wrap: wrap } .acaoDoc p[role] { flex-basis: 100% } .acaoDoc .leve { margin-inline-start: auto } .acaoDoc button { font-size: 14px; padding: 0 10px; min-height: 40px }
   .lentes { right: 16px; bottom: 10px } .esconder { left: 16px; bottom: 10px }
 }

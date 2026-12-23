@@ -44,7 +44,7 @@ async function executar(id) {
     if (lido.falha && E.lancs.some(x => x.doc === id)) throw lido.falha; // meia leitura não apaga uma inteira
     aplicarRegras(lido.lancs, E.regras, E.plano);
     mudar(() => {
-      Object.assign(docPor(id), { tipo: lido.tipo, meta: lido.meta, origem: "ia", incompleta: lido.falha ? explicar(lido.falha) : null });
+      Object.assign(docPor(id), { tipo: lido.tipo, meta: lido.meta, origem: "ia", lidos: lido.lancs.length, incompleta: lido.falha ? explicar(lido.falha) : null });
       E.lancs = E.docs.flatMap(x => (x.id === id ? lido.lancs : E.lancs.filter(y => y.doc === x.id)));
     });
     if (lido.falha) console.error(lido.falha);

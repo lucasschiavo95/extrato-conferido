@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { formatar, lerData, lerSaldo, lerSentido, lerValor } from "../site/regras/valores.js";
-import { PLANO_EXEMPLO, aplicarRegras, chaveRegra, contrapartidas, lerPlano } from "../site/regras/plano.js";
+import { PLANO_EXEMPLO, aplicarRegras, chaveRegra, contrapartidas, escreverPlano, lerPlano } from "../site/regras/plano.js";
 import { conferir, conferirSaldo, localizar } from "../site/regras/conferencia.js";
 import { aproveitar, juntarPartes, normalizar } from "../site/regras/resposta.js";
-import { foraDoOFX, gerarCSV, gerarOFX, gerarTabela, gerarXLSX, nomeBase, partidas } from "../site/regras/exportacao.js";
+import { MODELO_PADRAO, emBytes, faltasDoModelo, lerModelo } from "../site/regras/modelo.js";
+import { contarCorrecoes, descrever } from "../site/regras/correcoes.js";
+import { foraDoOFX, gerarLancamentos, gerarOFX, gerarTabela, gerarXLSX, nomeBase, partidas } from "../site/regras/exportacao.js";
 
 const preparada = JSON.parse(fs.readFileSync(new URL("../site/exemplos/leitura-preparada.json", import.meta.url)));
 const plano = lerPlano(PLANO_EXEMPLO);
@@ -23,6 +25,7 @@ function exemplo() {
 }
 const lanc = (id, doc, extra) => ({ id, doc, pagina: 1, linha: 1, data: "2026-11-03", valor: 5000, sentido: "D", historico: "Compra", contraparte: "Loja", conta: "4.2.01", duvida: "", saldoApos: null, conferido: false, ...extra });
 const doc = (id, tipo, meta = {}) => ({ id, nome: id + ".pdf", tipo, meta, temTexto: tipo === "extrato" });
+const texto = bytes => new TextDecoder().decode(bytes);
 const curtos = (e, id) => conferir(e).situacao.get(id).motivos.map(m => m.curto);
 
 test("valores em formatos brasileiros e bagunçados", () => {
@@ -87,7 +90,31 @@ test("partes de um documento longo se juntam", () => {
   assert.deepEqual([r.meta.saldoInicial, r.meta.saldoFinal, r.meta.conta, r.lancs.length], [1000, 2000, "123", 6]);
 });
 
-test("CSV e tabela não executam fórmula", () => { const e = exemplo(); e.lancs[0].historico = '=HYPERLINK("x");a'; assert.match(gerarCSV(e), /"'=HYPERLINK\(""x""\);a"/); assert.match(gerarTabela(e), /\t'=HYPERLINK/); });
+test("CSV e tabela não executam fórmula", () => { const e = exemplo(); e.lancs[0].historico = '=HYPERLINK("x");a'; assert.match(texto(gerarLancamentos(e)), /"'=HYPERLINK\(""x""\);a"/); assert.match(gerarTabela(e), /\t'=HYPERLINK/); });
+test("formato padrão do arquivo de lançamentos não mudou", () => {
+  const e = exemplo(), l = texto(gerarLancamentos(e)).split("\r\n"); assert.deepEqual([...gerarLancamentos(e).slice(0, 3)], [0xef, 0xbb, 0xbf]);
+  assert.equal(l[0].replace("\ufeff", ""), "Data;Conta débito;Conta crédito;Valor;Histórico;Comprovante;Situação"); assert.equal(l[1], "03/11/2026;1.1.02;3.1.01;2.318,40;Vendas no cartão de débito;;Sem alerta"); assert.equal(l.length, 29);
+});
+test("formato montado para outro sistema", () => {
+  const e = exemplo(); e.plano = lerPlano("1.1.02;Banco;12\n3.1.01;Receita, vendas;345\n1.1.01;Caixa");
+  assert.deepEqual(e.plano[1], { codigo: "3.1.01", nome: "Receita, vendas", reduzido: "345" }); assert.deepEqual(lerPlano(escreverPlano(e.plano)), e.plano); assert.equal(lerPlano("4.2;Loja, 12")[0].nome, "Loja, 12");
+  e.modelo = { colunas: [{ id: "fixo", fixo: "1" }, { id: "numero" }, { id: "data" }, { id: "debito" }, { id: "credito" }, { id: "valor" }, { id: "historico" }], cabecalho: false, separador: "|", data: "ddmmaaaa", decimal: "nenhum", codigo: "reduzido", letras: "ansi", extensao: "txt" };
+  const bytes = gerarLancamentos(e), linha = Buffer.from(bytes).toString("latin1").split("\r\n")[0]; assert.equal(linha, "1|1|03112026|12|345|231840|Vendas no cartão de débito"); assert.ok(bytes.includes(0xe3));
+  assert.ok(faltasDoModelo(partidas(e), lerModelo(e.modelo), [...e.plano, { codigo: "4.2.01", nome: "Aluguel" }]).some(c => c.nome === "Aluguel"));
+  e.modelo = { ...e.modelo, separador: ",", decimal: ".", codigo: "numeros", colunas: [{ id: "valorSinal" }, { id: "conta" }, { id: "sentido" }] }; assert.match(texto(gerarLancamentos(e)), /^2318\.40,3101,E\r\n-3260\.00,4101,S/);
+  e.modelo.decimal = ","; assert.match(texto(gerarLancamentos(e)), /^"2318,40",3101/);
+});
+test("modelo estragado volta ao padrão, e ANSI não perde letra", () => {
+  for (const ruim of [null, 3, "x", [], { colunas: [{ id: "constructor" }], separador: "toString", data: 9 }]) assert.deepEqual(lerModelo(ruim), MODELO_PADRAO);
+  assert.equal(Buffer.from(emBytes("Ação – “ç” ş 日", "ansi")).toString("hex"), "41e7e36f209620" + "93e794" + "2073203f");
+});
+test("conta o que foi corrigido depois da leitura", () => {
+  const ler = () => { let n = 0; return normalizar({ tipo: "extrato", lancamentos: ["10,00", "20,00", "30,00", "40,00"].map(valor => ({ valor, data: "2026-11-03", sentido: "D", conta_codigo: "4.2.01" })) }, doc("a", "extrato"), () => "n" + n++); };
+  const { lancs } = ler(), d = { ...doc("a", "extrato"), lidos: 4 }; assert.equal(descrever(contarCorrecoes(d, lancs)), ""); assert.equal(contarCorrecoes(d, lancs).intactos, 4);
+  lancs[0].valor = 1100; lancs[0].conta = "4.2.02"; lancs[1].conta = "4.2.02"; const c = contarCorrecoes(d, [...lancs.slice(0, 3), lanc("novo", "a", { manual: true })]);
+  assert.deepEqual(c, { lidos: 4, valores: 1, datas: 0, sentidos: 0, contas: 2, faltavam: 1, sobravam: 1, intactos: 1 }); assert.equal(descrever(c), "1 valor, 2 contas, 1 lançamento que faltava, 1 lançamento a mais");
+  assert.equal(contarCorrecoes(doc("b", "extrato"), []), null); lancs[0].valor = 1000; assert.equal(contarCorrecoes(d, lancs).valores, 0);
+});
 test("OFX: soma confere, FITID é único e o que fica de fora é contado", () => {
   const e = exemplo(), o = gerarOFX(e, e.docs[0]), soma = [...o.matchAll(/<TRNAMT>(-?[\d.]+)/g)].reduce((s, m) => s + Math.round(m[1] * 100), 0), ids = [...o.matchAll(/<FITID>(\S+)/g)].map(m => m[1]);
   assert.equal(e.docs[0].meta.saldoInicial + soma, e.docs[0].meta.saldoFinal); assert.equal(new Set(ids).size, 26); assert.ok(/^[\x00-\x7f]*$/.test(o));

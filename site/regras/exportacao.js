@@ -1,7 +1,9 @@
 // Gera Excel, CSV, OFX e o pacote ZIP a partir do estado conferido.
-import { dataBR, formatar, semAcento } from "./valores.js";
+import { semAcento } from "./valores.js";
 import { conferir, conferirSaldo } from "./conferencia.js";
 import { contrapartidas } from "./plano.js";
+import { MODELO_PADRAO, emBytes, escreverModelo, lerModelo, linhasDoModelo } from "./modelo.js";
+import { contarCorrecoes } from "./correcoes.js";
 
 // Partida dobrada: saída debita a conta e credita o banco; entrada faz o contrário. Recibo sem par sai do caixa.
 export function partidas(estado) {
@@ -36,14 +38,9 @@ export function nomeBase({ docs }) {
   return [titular || "lancamentos", d?.meta?.fim?.slice(0, 7)].filter(Boolean).join("-");
 }
 
-const CABECALHO = ["Data", "Conta débito", "Conta crédito", "Valor", "Histórico", "Comprovante", "Situação"];
-const linhasTabela = estado => [CABECALHO, ...partidas(estado).map(p => [dataBR(p.data), p.debito, p.credito, formatar(p.valor), p.historico, p.comprovante, p.situacao])];
-// Texto que começa com estes sinais seria executado como fórmula ao abrir na planilha
-const semFormula = t => { const s = String(t ?? "").replace(/[\r\n\t]+/g, " "); return /^[=+\-@]/.test(s) ? `'${s}` : s; };
-const comAspas = t => (/[;"]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t);
-
-export const gerarCSV = estado => "\ufeff" + linhasTabela(estado).map(l => l.map(c => comAspas(semFormula(c))).join(";")).join("\r\n") + "\r\n";
-export const gerarTabela = estado => linhasTabela(estado).map(l => l.map(semFormula).join("\t")).join("\n");
+// O arquivo de lançamentos sai no formato que a pessoa montou; a tabela copiada é sempre a padrão
+export const gerarLancamentos = estado => { const m = lerModelo(estado.modelo); return emBytes(escreverModelo(partidas(estado), m, estado.plano), m.letras); };
+export const gerarTabela = estado => linhasDoModelo(partidas(estado), MODELO_PADRAO, estado.plano).map(l => l.join("\t")).join("\n");
 
 // ---------- OFX ----------
 export const foraDoOFX = (estado, doc) => estado.lancs.filter(l => l.doc === doc.id && (!l.data || l.valor == null)).length;
@@ -147,6 +144,9 @@ export function gerarXLSX(estado) {
     })];
 
   const abas = [["Lançamentos", planilha(lancamentos, [12, 46, 12, 28, 13, 13, 13, 13, 24, 13], `A1:J${fim}`)], ["Resumo por conta", planilha(resumo, [12, 32, 15, 15])], ["Conferência", planilha(conferencia, [28, 15, 15, 15, 17, 17, 19])]];
+  const medidos = estado.docs.map(d => [d, contarCorrecoes(d, estado.lancs)]).filter(([, c]) => c);
+  if (medidos.length) abas.push(["Correções", planilha([cabecalho(["Documento", "Lidos pela IA", "Sem mudança", "Valores", "Datas", "Entrada ou saída", "Contas", "Faltavam", "A mais"]),
+    ...medidos.map(([d, c]) => [celTexto(d.nome), ...[c.lidos, c.intactos, c.valores, c.datas, c.sentidos, c.contas, c.faltavam, c.sobravam].map(n => celNumero(n, ESTILO.normal))])], [28, 14, 14, 10, 10, 17, 10, 11, 10])]);
   const tipo = "application/vnd.openxmlformats-officedocument.spreadsheetml.", pacote = "http://schemas.openxmlformats.org/package/2006";
   return gerarZip([
     ["[Content_Types].xml", `${XML}<Types xmlns="${pacote}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${tipo}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${tipo}styles+xml"/>${abas.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${tipo}worksheet+xml"/>`).join("")}</Types>`],
