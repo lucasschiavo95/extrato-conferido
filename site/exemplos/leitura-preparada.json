@@ -1,0 +1,344 @@
+{
+ "documentos": [
+  {
+   "arquivo": "extrato-novembro.pdf",
+   "tipo": "extrato",
+   "meta": {
+    "emissor": "Banco Modelo",
+    "titular": "Padaria Trigo Bom Ltda",
+    "agencia": "0001",
+    "conta": "12345-6",
+    "inicio": "2026-11-01",
+    "fim": "2026-11-30",
+    "saldoInicial": 1843277,
+    "saldoFinal": 2541349
+   },
+   "lancamentos": [
+    {
+     "pagina": 1,
+     "data": "2026-11-03",
+     "valor": 231840,
+     "sentido": "C",
+     "historico": "Vendas no cartão de débito",
+     "contraparte": "Adquirente cartão",
+     "conta": "3.1.01",
+     "duvida": "",
+     "saldoApos": null
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-03",
+     "valor": 326000,
+     "sentido": "D",
+     "historico": "Pix Moinho São Bento, NF 8841",
+     "contraparte": "Moinho São Bento",
+     "conta": "4.1.01",
+     "duvida": "",
+     "saldoApos": 1749117
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-04",
+     "valor": 118736,
+     "sentido": "D",
+     "historico": "Energia elétrica, débito automático",
+     "contraparte": "Energia elétrica",
+     "conta": "4.2.02",
+     "duvida": "",
+     "saldoApos": 1630381
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-05",
+     "valor": 987015,
+     "sentido": "D",
+     "historico": "Folha de pagamento de outubro",
+     "contraparte": "Folha de pagamento",
+     "conta": "2.1.03",
+     "duvida": "",
+     "saldoApos": null
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-05",
+     "valor": 145000,
+     "sentido": "C",
+     "historico": "Pix recebido Escola Pequeno Passo",
+     "contraparte": "Escola Pequeno Passo",
+     "conta": "3.1.01",
+     "duvida": "",
+     "saldoApos": 788366
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-06",
+     "valor": 8990,
+     "sentido": "D",
+     "historico": "Tarifa do pacote de serviços",
+     "contraparte": "Banco Modelo",
+     "conta": "4.3.01",
+     "duvida": "",
+     "saldoApos": null
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-06",
+     "valor": 674218,
+     "sentido": "C",
+     "historico": "Vendas no cartão de crédito",
+     "contraparte": "Adquirente cartão",
+     "conta": "3.1.01",
+     "duvida": "",
+     "saldoApos": 1453594
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-09",
+     "valor": 420000,
+     "sentido": "D",
+     "historico": "Aluguel de novembro, Imobiliária Casa Clara",
+     "contraparte": "Imobiliária Casa Clara",
+     "conta": "4.2.01",
+     "duvida": "",
+     "saldoApos": 1033594
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-10",
+     "valor": 290575,
+     "sentido": "C",
+     "historico": "Vendas no cartão de débito",
+     "contraparte": "Adquirente cartão",
+     "conta": "3.1.01",
+     "duvida": "",
+     "saldoApos": null
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-10",
+     "valor": 193460,
+     "sentido": "D",
+     "historico": "Pix Laticínios Serra Azul",
+     "contraparte": "Laticínios Serra Azul",
+     "conta": "4.1.01",
+     "duvida": "",
+     "saldoApos": 1130709
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-12",
+     "valor": 18740,
+     "sentido": "D",
+     "historico": "Compra no cartão, CP Com Ltda",
+     "contraparte": "CP Com Ltda",
+     "conta": "4.2.05",
+     "duvida": "O extrato só traz o nome abreviado da loja, sem dizer o que foi comprado.",
+     "saldoApos": null
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-12",
+     "valor": 24000,
+     "sentido": "C",
+     "historico": "Pix recebido Marina L S",
+     "contraparte": "Marina L S",
+     "conta": "3.1.01",
+     "duvida": "Pix de pessoa física. Parece encomenda, mas pode ser outra coisa.",
+     "saldoApos": 1135969
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-16",
+     "valor": 300000,
+     "sentido": "D",
+     "historico": "Pix Marcos A Ribeiro",
+     "contraparte": "Marcos A Ribeiro",
+     "conta": "2.3.01",
+     "duvida": "Valor redondo para pessoa física. Pode ser retirada de sócio, salário ou serviço.",
+     "saldoApos": null
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-16",
+     "valor": 731892,
+     "sentido": "C",
+     "historico": "Vendas no cartão de crédito",
+     "contraparte": "Adquirente cartão",
+     "conta": "3.1.01",
+     "duvida": "",
+     "saldoApos": 1567861
+    },
+    {
+     "pagina": 1,
+     "data": "2026-11-17",
+     "valor": 14990,
+     "sentido": "D",
+     "historico": "Assinatura do sistema de PDV",
+     "contraparte": "Sistema PDV",
+     "conta": "4.2.06",
+     "duvida": "",
+     "saldoApos": null
+    },
+    {
+     "pagina": 2,
+     "data": "2026-11-17",
+     "valor": 14990,
+     "sentido": "D",
+     "historico": "Assinatura do sistema de PDV",
+     "contraparte": "Sistema PDV",
+     "conta": "4.2.06",
+     "duvida": "",
+     "saldoApos": 1537881
+    },
+    {
+     "pagina": 2,
+     "data": "2026-11-18",
+     "valor": 341522,
+     "sentido": "D",
+     "historico": "DAS do Simples Nacional de outubro",
+     "contraparte": "Simples Nacional",
+     "conta": "2.1.02",
+     "duvida": "",
+     "saldoApos": 1196359
+    },
+    {
+     "pagina": 2,
+     "data": "2026-11-19",
+     "valor": 112608,
+     "sentido": "D",
+     "historico": "FGTS de outubro",
+     "contraparte": "FGTS",
+     "conta": "2.1.04",
+     "duvida": "",
+     "saldoApos": null
+    },
+    {
+     "pagina": 2,
+     "data": "2026-11-19",
+     "valor": 800000,
+     "sentido": "C",
+     "historico": "TED recebida M A Ribeiro",
+     "contraparte": "M A Ribeiro",
+     "conta": "2.1.05",
+     "duvida": "Entrada alta de pessoa física. Pode ser empréstimo de sócio ou aporte, e a conta muda.",
+     "saldoApos": 1883751
+    },
+    {
+     "pagina": 2,
+     "data": "2026-11-23",
+     "valor": 298000,
+     "sentido": "D",
+     "historico": "Pix Moinho São Bento, NF 8907",
+     "contraparte": "Moinho São Bento",
+     "conta": "4.1.01",
+     "duvida": "",
+     "saldoApos": 1585751
+    },
+    {
+     "pagina": 2,
+     "data": "2026-11-24",
+     "valor": 12990,
+     "sentido": "D",
+     "historico": "Internet, débito automático",
+     "contraparte": "Internet fibra",
+     "conta": "4.2.03",
+     "duvida": "",
+     "saldoApos": 1572761
+    },
+    {
+     "pagina": 2,
+     "data": "2026-11-25",
+     "valor": 310730,
+     "sentido": "C",
+     "historico": "Vendas no cartão de débito",
+     "contraparte": "Adquirente cartão",
+     "conta": "3.1.01",
+     "duvida": "",
+     "saldoApos": 1883491
+    },
+    {
+     "pagina": 2,
+     "data": "2026-11-26",
+     "valor": 42000,
+     "sentido": "D",
+     "historico": "Pix Gráfica Ponto e Cor",
+     "contraparte": "Gráfica Ponto e Cor",
+     "conta": "4.2.08",
+     "duvida": "",
+     "saldoApos": 1841491
+    },
+    {
+     "pagina": 2,
+     "data": "2026-11-27",
+     "valor": 1050,
+     "sentido": "D",
+     "historico": "Tarifa de Pix enviado",
+     "contraparte": "Banco Modelo",
+     "conta": "4.3.01",
+     "duvida": "",
+     "saldoApos": 1840441
+    },
+    {
+     "pagina": 2,
+     "data": "2026-11-30",
+     "valor": 2367,
+     "sentido": "C",
+     "historico": "Rendimento da aplicação automática",
+     "contraparte": "Banco Modelo",
+     "conta": "3.1.02",
+     "duvida": "",
+     "saldoApos": null
+    },
+    {
+     "pagina": 2,
+     "data": "2026-11-30",
+     "valor": 698541,
+     "sentido": "C",
+     "historico": "Vendas no cartão de crédito",
+     "contraparte": "Adquirente cartão",
+     "conta": "3.1.01",
+     "duvida": "",
+     "saldoApos": 2541349
+    }
+   ]
+  },
+  {
+   "arquivo": "cupom-ferragens.jpg",
+   "tipo": "recibo",
+   "meta": {
+    "emissor": "CP Comércio de Ferragens Ltda"
+   },
+   "lancamentos": [
+    {
+     "pagina": 1,
+     "data": "2026-11-12",
+     "valor": 18740,
+     "sentido": "D",
+     "historico": "Resistência de forno, fita isolante e disjuntor",
+     "contraparte": "CP Comércio de Ferragens",
+     "conta": "4.2.05",
+     "duvida": ""
+    }
+   ]
+  },
+  {
+   "arquivo": "recibo-forno.jpg",
+   "tipo": "recibo",
+   "meta": {
+    "emissor": "José C. Almeida"
+   },
+   "lancamentos": [
+    {
+     "pagina": 1,
+     "data": "2026-11-14",
+     "valor": 35000,
+     "sentido": "D",
+     "historico": "Conserto do forno, mão de obra",
+     "contraparte": "José C. Almeida",
+     "conta": "4.2.05",
+     "duvida": "Pagamento em dinheiro a pessoa física. Veja se cabe retenção."
+    }
+   ]
+  }
+ ]
+}
