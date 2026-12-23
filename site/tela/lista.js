@@ -1,7 +1,7 @@
 // A lista de lançamentos: resumo do saldo, filtro, linhas, edição e navegação pelas pendências.
 import { $, avisar, esc, plural } from "./util.js";
-import { E, conferencia, contaPor, desfazer, docPor, faltaLer, lancPor, mudar, novoId, paginas, atualizar, tela } from "./estado.js";
-import { mostrarDoc } from "./documento.js";
+import { E, conferencia, contagem, contaPor, desfazer, docPor, faltaLer, lancPor, mudar, novoId, paginas, atualizar, tela } from "./estado.js";
+import { mostrarDoc, recolherDoc } from "./documento.js";
 import { leituras } from "./leituras.js";
 import { htmlContas } from "./contas.js";
 import { htmlSeletor, ligarSeletor } from "./seletor.js";
@@ -11,7 +11,7 @@ import { localizar } from "../regras/conferencia.js";
 
 // ---------- resumo ----------
 export function desenharResumo() {
-  const { saldos, pares, pendentes } = conferencia(), total = E.lancs.length, prontos = total - pendentes;
+  const { saldos, pares } = conferencia(), { total, pendentes, conferidos, semAlerta } = contagem();
   $("resumo").hidden = !E.docs.length; if (!E.docs.length) return;
   const d = docPor(tela.doc), meus = E.lancs.filter(l => l.doc === d.id), s = saldos.get(d.id);
   let titulo = "", texto = "", tom = "", numeros = "";
@@ -34,7 +34,7 @@ export function desenharResumo() {
     numeros = `<div class="equacao">${num("", "Saldo inicial", s.ini)}${num("+", "Entradas", s.entradas)}${num("−", "Saídas", s.saidas)}${num(s.fecha === false ? "≠" : "=", "Saldo final", s.fim)}</div>`;
   }
   $("resumo").innerHTML = `<div class="titulo"><h2 class="${tom}">${titulo}</h2><button class="leve" id="abreDados">${d.tipo === "extrato" ? "Dados do extrato" : "Dados do recibo"}</button></div>${texto ? `<p class="sub">${esc(texto)}</p>` : ""}${numeros}
-  ${total ? `<div class="avanco"><div role="progressbar" aria-label="Lançamentos prontos" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${prontos}"><span style="width:${prontos / total * 100}%"></span></div><p>${pendentes ? `${prontos} de ${total} prontos` : "Tudo pronto para exportar"}</p></div>` : ""}`;
+  ${total ? `<div class="avanco"><div aria-hidden="true"><span style="width:${conferidos / total * 100}%"></span><span class="fraco" style="width:${semAlerta / total * 100}%"></span></div><p>${[pendentes ? plural(pendentes, "pendente", "pendentes") : "Nenhuma pendência", conferidos && plural(conferidos, "conferido", "conferidos"), semAlerta && `${semAlerta} sem alerta`].filter(Boolean).join(", ")}</p></div>` : ""}`;
 }
 
 // ---------- linhas ----------
@@ -99,7 +99,7 @@ export function desenharLista() {
   const digitando = rol.contains(ativo) && ativo.matches("input") && ativo.value !== ativo.defaultValue && id !== gravado ? { valor: ativo.value, ini: ativo.selectionStart, fim: ativo.selectionEnd } : null;
   const topo = rol.scrollTop;
   rol.innerHTML = tela.filtro === "contas" && E.lancs.length ? htmlContas() : v.length ? `<table><thead><tr><th>Data</th><th>Histórico</th><th class="col-c">Conta</th><th class="v">Valor</th></tr></thead><tbody>${linhas(v)}</tbody></table>`
-    : `<div class="nada">${!E.lancs.length ? "<p>Os lançamentos lidos aparecem aqui.</p>" : tela.busca ? `<p>Nada encontrado para “${esc(tela.busca)}”.</p><button data-limpar>Limpar busca</button>` : tela.conta !== null ? `<p>Nenhum lançamento desta conta aqui.</p><button data-limpar>Mostrar todas as contas</button>` : "<h2>Tudo conferido</h2><button class=\"forte\" data-exportar>Exportar</button>"}</div>`;
+    : `<div class="nada">${!E.lancs.length ? "<p>Os lançamentos lidos aparecem aqui.</p>" : tela.busca ? `<p>Nada encontrado para “${esc(tela.busca)}”.</p><button data-limpar>Limpar busca</button>` : tela.conta !== null ? `<p>Nenhum lançamento desta conta aqui.</p><button data-limpar>Mostrar todas as contas</button>` : "<h2>Nenhuma pendência</h2><button class=\"forte\" data-exportar>Exportar</button>"}</div>`;
   rol.scrollTop = topo; gravado = "";
   const l = lancPor(tela.sel), campo = $("f-conta");
   if (l && campo) ligarSeletor(campo, E.plano, l.conta, codigo => trocarConta(l, codigo));
@@ -114,6 +114,7 @@ const largo = () => matchMedia("(min-width:941px)").matches;
 export function selecionar(id, { rolar = false, focar = false } = {}) {
   tela.sel = id;
   const l = lancPor(id); if (l) { tela.doc = l.doc; if (tela.filtro === "contas") tela.filtro = "todos"; }
+  recolherDoc(!l);
   atualizar(); mostrarDoc();
   if (!l) return;
   if (rolar) $("r-" + id)?.scrollIntoView({ block: largo() ? "center" : "start" });
@@ -129,7 +130,7 @@ export function proximaPendencia(depois = tela.sel) {
   const alvo = [...E.lancs.slice(i), ...E.lancs.slice(0, i)].find(l => situacao.get(l.id).pendente);
   if (alvo) { limparBusca(false); return selecionar(alvo.id, { rolar: true, focar: true }); }
   selecionar(null);
-  avisar("Tudo conferido. Pode exportar.");
+  avisar("Nenhuma pendência. Pode exportar.");
 }
 function mover(passo) {
   const v = visiveis(); if (!v.length || tela.filtro === "contas") return;

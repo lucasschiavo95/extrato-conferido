@@ -11,7 +11,7 @@
 </head>
 <body>
 <header>
-  <div class="marca"><h1>Extrato conferido</h1><p class="sub" id="cliente">Exemplo fictício, com leitura preparada</p></div>
+  <div class="marca"><h1>Extrato conferido</h1><p class="sub"><span id="cliente">Exemplo fictício, com leitura preparada</span> <button class="elo" id="abreGuia" aria-controls="guia">Como funciona</button></p></div>
   <nav aria-label="Ações">
     <button class="leve" id="volta" hidden>Abrir o exemplo</button>
     <button class="leve" id="abrePlano">Plano de contas</button>
@@ -31,6 +31,11 @@
     <button class="esconder" id="esconder" aria-expanded="true" aria-controls="papel">Esconder</button>
   </section>
   <section class="lista" aria-label="Lançamentos">
+    <div class="guia" id="guia" hidden>
+      <h2>Como funciona</h2>
+      <ol><li>Abra os <button class="elo" id="guiaPendentes">pendentes</button> e compare com o documento.</li><li>Corrija o que precisar e clique em <b>Está certo</b>.</li><li>No fim, clique em <b>Exportar</b>.</li></ol>
+      <p class="sub">Para usar outro documento, clique em Enviar arquivo.</p><button id="fechaGuia">Entendi</button>
+    </div>
     <div class="resumo" id="resumo"></div>
     <div class="barra" id="barra">
       <div class="seg" id="filtro" role="group" aria-label="Filtrar"></div>
@@ -50,10 +55,11 @@
   <h2 id="tExportar">Exportar</h2>
   <p class="sub">Nome do arquivo: <span id="nomeArquivo"></span></p>
   <ul class="alertas" id="alertas"></ul>
-  <p class="certo" id="tudoCerto">Tudo conferido e o saldo fecha.</p>
+  <p class="certo" id="tudoCerto">Nenhuma pendência e o saldo fecha.</p>
   <div class="opcao"><div><h3>Planilha Excel</h3><p>Lançamentos com débito e crédito, resumo por conta e conferência do saldo.</p></div><button id="xlsx" class="forte">Baixar .xlsx</button></div>
   <div class="opcao"><div><h3>Arquivo de lançamentos</h3><p id="formatoAtual"></p><button class="elo" id="mudaFormato">Mudar o formato para o seu sistema</button></div><button id="csv">Baixar .csv</button></div>
   <div class="opcao"><div><h3>Pacote com OFX</h3><p>Um OFX por extrato, com a planilha e os lançamentos juntos. O OFX não leva a conta escolhida nem os recibos.</p></div><button id="zip">Baixar .zip</button></div>
+  <p class="sub" id="semAlerta"></p>
   <p class="sub" id="correcoes"></p>
   <p class="ruim" id="erroExportar" role="alert"></p>
   <div class="acoes"><button data-fecha>Fechar</button><button class="leve" id="copiar">Copiar tabela</button></div>

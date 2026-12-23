@@ -29,6 +29,12 @@ export const conferencia = () => resultado;
 // Leitura que parou no meio deixa de ser incompleta quando o saldo fecha ou quando a pessoa diz que completou
 export const faltaLer = d => (d?.incompleta && resultado.saldos.get(d.id)?.fecha !== true ? d.incompleta : null);
 
+// "Sem alerta" é o que nenhuma regra estranhou e ninguém revisou. Não é o mesmo que conferido.
+export function contagem() {
+  const pendentes = resultado.pendentes, conferidos = E.lancs.filter(l => l.conferido && !resultado.situacao.get(l.id).pendente).length;
+  return { total: E.lancs.length, pendentes, conferidos, semAlerta: E.lancs.length - pendentes - conferidos };
+}
+
 const pilha = [], ouvintes = [];
 export const aoMudar = f => ouvintes.push(f);
 const foto = () => JSON.stringify({ docs: E.docs, lancs: E.lancs, regras: E.regras });

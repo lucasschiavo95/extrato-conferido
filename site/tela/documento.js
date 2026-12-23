@@ -60,6 +60,14 @@ function destacar(papel, pgs, rolar) {
   papel.scrollTo({ top: topo, left: lado });
 }
 
+// No celular o documento só ocupa a tela enquanto um lançamento está aberto, a não ser que a pessoa decida diferente
+let decidiu = false;
+function definirCurto(some) {
+  $("doc").classList.toggle("curto", some);
+  $("esconder").textContent = some ? "Ver documento" : "Esconder"; $("esconder").setAttribute("aria-expanded", !some);
+}
+export function recolherDoc(some) { if (!decidiu && matchMedia("(max-width:560px)").matches) definirCurto(some); }
+
 async function girarDocumento() {
   const id = tela.doc, b = $("girar"); b.disabled = true;
   try {
@@ -74,5 +82,5 @@ export function ligarDocumento() {
   $("girar").onclick = girarDocumento;
   $("menos").onclick = () => { zoom = Math.max(0, zoom - 1); mostrarDoc(); };
   $("mais").onclick = () => { zoom = Math.min(ZOOMS.length - 1, zoom + 1); mostrarDoc(); };
-  $("esconder").onclick = e => { const some = $("doc").classList.toggle("curto"); e.currentTarget.textContent = some ? "Mostrar documento" : "Esconder"; e.currentTarget.setAttribute("aria-expanded", !some); if (!some) mostrarDoc(); };
+  $("esconder").onclick = () => { decidiu = true; const some = !$("doc").classList.contains("curto"); definirCurto(some); if (!some) mostrarDoc(); };
 }

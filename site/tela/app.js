@@ -1,8 +1,8 @@
 // Início: liga as partes, recebe arquivos e carrega o exemplo.
-import { $, avisar, calar, plural } from "./util.js";
+import { $, avisar, buscar, calar, guardar, plural } from "./util.js";
 import { E, aoMudar, atualizar, conferencia, desfazer, docPor, ehExemplo, lancPor, mudar, novoId, paginas, podeDesfazer, restaurar, tela } from "./estado.js";
-import { desenharAbas, ligarDocumento, mostrarDoc } from "./documento.js";
-import { desenharLista, desenharResumo, irParaDocumento, ligarLista, limparBusca, selecionar } from "./lista.js";
+import { desenharAbas, ligarDocumento, mostrarDoc, recolherDoc } from "./documento.js";
+import { desenharLista, desenharResumo, irParaDocumento, ligarLista, limparBusca, proximaPendencia, selecionar } from "./lista.js";
 import { abrirDados, abrirExportar, definirDownloads, ligarDialogos } from "./dialogos.js";
 import { definirIA, erros, ler, leituras, parar, temIA } from "./leituras.js";
 import { buscarPaginas, guardarPaginas, limparAntigas } from "../leitura/imagens.js";
@@ -91,6 +91,7 @@ async function abrirExemplo() {
 
 function irParaPrimeiraPendencia() {
   atualizar();
+  if (innerWidth <= 560) return selecionar(null); // no celular, primeiro a lista inteira
   selecionar(E.lancs.find(l => conferencia().situacao.get(l.id).pendente)?.id ?? null, { rolar: innerWidth > 940 });
 }
 
@@ -115,7 +116,12 @@ $("enviar").onclick = () => $("arquivo").click();
 $("arquivo").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) receber(f); };
 $("desfazer").onclick = voltar; $("volta").onclick = abrirExemplo;
 $("resumo").addEventListener("click", e => { if (e.target.id === "abreDados") abrirDados(); });
-$("abas").onclick = e => { const id = e.target.closest("[data-doc]")?.dataset.doc; if (id) { tela.doc = id; if (lancPor(tela.sel)?.doc !== id) tela.sel = null; atualizar(); mostrarDoc(); irParaDocumento(id); } };
+const mostrarGuia = v => { $("guia").hidden = !v; if (!v) guardar("localStorage", "ec.guia", "visto"); };
+$("guia").hidden = !!buscar("localStorage", "ec.guia", null);
+$("abreGuia").onclick = () => { mostrarGuia($("guia").hidden); if (!$("guia").hidden) $("guia").scrollIntoView({ block: "nearest" }); };
+$("fechaGuia").onclick = () => { mostrarGuia(false); $("abreGuia").focus(); };
+$("guiaPendentes").onclick = () => proximaPendencia(null);
+$("abas").onclick = e => { const id = e.target.closest("[data-doc]")?.dataset.doc; if (id) { tela.doc = id; if (lancPor(tela.sel)?.doc !== id) tela.sel = null; recolherDoc(false); atualizar(); mostrarDoc(); irParaDocumento(id); } };
 $("acaoDoc").onclick = e => { const b = e.target.closest("button")?.dataset; if (!b) return; if ("ler" in b) ler(tela.doc); if ("parar" in b) parar(tela.doc); if ("completei" in b) mudar(() => { docPor(tela.doc).incompleta = null; }); if ("tirar" in b) remover(tela.doc); };
 $("papel").addEventListener("click", e => { const b = e.target.closest("button")?.dataset; if (!b) return; if ("enviar" in b) $("arquivo").click(); if ("exemplo" in b) abrirExemplo(); });
 

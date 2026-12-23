@@ -1,6 +1,6 @@
 // Janelas: exportar, plano de contas e dados do documento.
 import { $, avisar, esc, plural } from "./util.js";
-import { E, conferencia, contaPor, desfazer, docPor, faltaLer, mudar, salvarPlano, tela } from "./estado.js";
+import { E, conferencia, contagem, contaPor, desfazer, docPor, faltaLer, mudar, salvarPlano, tela } from "./estado.js";
 import { htmlSeletor, ligarSeletor } from "./seletor.js";
 import { proximaPendencia, textoPendencias } from "./lista.js";
 import { PLANO_EXEMPLO, contrapartidas, escreverPlano, lerPlano } from "../regras/plano.js";
@@ -33,6 +33,7 @@ export function abrirExportar() {
   $("alertas").innerHTML = alertas.map(a => `<li>${a}</li>`).join(""); $("alertas").hidden = !alertas.length; $("tudoCerto").hidden = !!alertas.length;
   $("nomeArquivo").textContent = nomeBase(E);
   $("csv").textContent = `Baixar .${E.modelo.extensao}`; $("formatoAtual").textContent = resumoDoFormato(E.modelo) || "Data, débito, crédito, valor e histórico, separados por ponto e vírgula.";
+  const { semAlerta } = contagem(); $("semAlerta").textContent = semAlerta ? `${plural(semAlerta, "lançamento sem alerta não foi revisado", "lançamentos sem alerta não foram revisados")} por ninguém. Na planilha, a coluna Situação mostra quais são.` : "";
   $("correcoes").textContent = textoCorrecoes(pendentes); $("correcoes").hidden = !$("correcoes").textContent;
   for (const id of ["xlsx", "csv", "zip"]) $(id).disabled = !downloads;
   $("zip").disabled ||= !extratos.length;

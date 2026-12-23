@@ -313,6 +313,28 @@ const cenarios = {
     await p.fill("#f-valor", "89,90"); await tab(p); await espera(p, "#resumo h2", "fecha com"); await p.reload(); await pronto(p); await p.click("#abreExportar"); assert.match(await p.textContent("#correcoes"), /25 ficaram sem mudança\. Correções: 1 valor\. Ainda há pendentes/); await foto(p, "25-correcoes");
     return p;
   },
+  async "orientação aparece na primeira visita e volta quando chamada"() {
+    const p = await abrir({ largura: 1366, altura: 768 }); assert.ok(await p.isVisible("#guia")); await foto(p, "26-notebook");
+    const [cabeca, motivo, ok, fim] = await p.evaluate(() => [document.querySelector("#rol thead").getBoundingClientRect().bottom, document.querySelector(".editor ul").getBoundingClientRect().top, document.querySelector("#b-ok").getBoundingClientRect().bottom, document.querySelector("#rol").getBoundingClientRect().bottom]); assert.ok(motivo >= cabeca && ok <= fim, `motivo e botão à vista num notebook: ${[cabeca, motivo, ok, fim]}`);
+    await p.click("#r-e0-20"); await p.click("#guiaPendentes"); assert.match(await aberto(p), /CP Com/, "leva à primeira pendência");
+    await p.click("#fechaGuia"); assert.equal(await p.isVisible("#guia"), false); await p.reload(); await pronto(p); assert.equal(await p.isVisible("#guia"), false);
+    await p.click("#abreGuia"); assert.ok(await p.isVisible("#guia"));
+    return p;
+  },
+  async "sem alerta não é contado como conferido"() {
+    const p = await abrir(); const frase = () => p.textContent(".avanco p"); assert.equal(await frase(), "8 pendentes, 20 sem alerta");
+    await p.click("#b-ok"); assert.equal(await frase(), "7 pendentes, 1 conferido, 20 sem alerta"); await p.click("#r-e0-0"); await p.click("#b-ok"); assert.equal(await frase(), "7 pendentes, 2 conferidos, 19 sem alerta");
+    await p.click("#abreExportar"); assert.match(await p.textContent("#semAlerta"), /19 lançamentos sem alerta não foram revisados por ninguém/); await foto(p, "27-sem-alerta");
+    return p;
+  },
+  async "celular começa pela lista e abre o documento com o lançamento"() {
+    const p = await abrir({ largura: 390, altura: 844, toque: true }); assert.equal(await p.isVisible("#papel"), false); await foto(p, "28-celular-lista");
+    const topo = await p.evaluate(() => document.querySelector("tr.l").getBoundingClientRect().top); assert.ok(topo < 720, `lista começa em ${topo}`); await p.click("#fechaGuia"); const sem = await p.evaluate(() => document.querySelector("tr.l").getBoundingClientRect().top); assert.ok(sem < 570, `sem a orientação, lista começa em ${sem}`);
+    const caixa = await p.evaluate(() => { const [a, b] = ["#esconder", ".doc [data-ler]"].map(s => document.querySelector(s).getBoundingClientRect()); return [Math.abs(a.top + a.height / 2 - b.top - b.height / 2), a.right]; }); assert.ok(caixa[0] < 2 && caixa[1] <= 376, `botões ${caixa}`);
+    await p.click("#proxima"); assert.ok(await p.isVisible("#papel")); assert.equal(await p.locator(".risco").count(), 1); await p.click("tr.aberto"); assert.equal(await p.locator("tr.aberto").count(), 0); assert.equal(await p.isVisible("#papel"), false);
+    await p.click("#esconder"); assert.ok(await p.isVisible("#papel")); await p.click("#esconder"); await p.click("#proxima"); assert.equal(await p.isVisible("#papel"), false, "respeita quem escondeu");
+    return p;
+  },
   async "sem documentos"() {
     const p = await abrir(); for (let i = 0; i < 3; i++) await p.click("[data-tirar]");
     await foto(p, "11-vazio"); await p.click("[data-exemplo]"); await pronto(p); assert.equal(await pend(p), 8);
