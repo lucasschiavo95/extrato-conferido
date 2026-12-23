@@ -179,6 +179,31 @@ const cenarios = {
     assert.equal(await pend(p), 0); await p.click("#filtro-pend"); await foto(p, "10-fim"); await p.click("[data-exportar]"); assert.ok(await p.isVisible("#tudoCerto"));
     return p;
   },
+  // Os passos do roteiro de demonstração, na ordem. Se um botão mudar de nome, quebra aqui.
+  async "demonstração completa, duas vezes seguidas"() {
+    const p = await abrir();
+    for (let vez = 1; vez <= 2; vez++) {
+      assert.equal(await pend(p), 8); assert.equal(await p.isVisible("#volta"), false);
+      await p.click("text=Aluguel de novembro"); assert.equal(await p.locator(".risco").count(), 1);
+      await p.click("[data-doc] >> text=recibo-forno.jpg"); await p.click("text=Ler ao vivo com a IA"); await lido(p); assert.match(await titulo(p), /Pago fora do extrato/);
+      await p.click("[data-doc] >> text=extrato-novembro.pdf"); await p.click("text=Tarifa do pacote de serviços"); await p.click("text=Apagar"); assert.match(await titulo(p), /não fecha: diferença de R\$ 89,90/);
+      await p.click("#aviso >> text=Desfazer"); assert.match(await titulo(p), /fecha com o extrato/);
+      await p.click("text=Assinatura do sistema de PDV >> nth=0"); assert.match(await p.textContent(".editor"), /cobrança em dobro/);
+      await p.click("[data-doc] >> text=cupom-ferragens.jpg"); assert.match(await titulo(p), /já está no extrato/);
+      await p.click("text=Pix Marcos A Ribeiro"); await p.click("#f-conta"); await p.keyboard.type("serv"); await p.keyboard.press("Enter"); assert.match(await aviso(p), /próximas leituras/);
+      await p.click("header >> text=Exportar"); await p.click("text=Baixar .xlsx"); await p.waitForSelector("#dExportar", { state: "hidden" });
+      if (vez === 1) await foto(p, "16-demonstracao");
+      await p.click("text=Recomeçar exemplo"); await espera(p, "#aviso", "Exemplo do começo"); assert.match(await p.textContent("#r-e0-12"), /Retirada de sócios/); assert.equal(await p.evaluate(() => localStorage.getItem("ec.regras")), "{}");
+    }
+    return p;
+  },
+  async "recomeçar guarda as regras de outros documentos"() {
+    const antes = await abrir(); await antes.evaluate(() => localStorage.setItem("ec.regras", JSON.stringify({ "D|fornecedor real": "4.2.09", "D|marcos a ribeiro": "4.2.07" })));
+    const p = await antes.context().newPage(); p.erros = []; p.on("pageerror", e => p.erros.push(e.message)); await p.goto(base); await pronto(p); // outra aba: lembra as regras, não os lançamentos
+    assert.match(await p.textContent("#r-e0-12"), /Serviços de terceiros/); await p.click("text=Recomeçar exemplo"); await espera(p, "#aviso", "Exemplo do começo"); assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem("ec.regras"))), { "D|fornecedor real": "4.2.09" });
+    await p.click("#aviso >> text=Desfazer"); assert.match(await p.textContent("#r-e0-12"), /Serviços de terceiros/);
+    return p;
+  },
   async "sem documentos"() {
     const p = await abrir(); for (let i = 0; i < 3; i++) await p.click("[data-tirar]");
     await foto(p, "11-vazio"); await p.click("[data-exemplo]"); await pronto(p); assert.equal(await pend(p), 8);

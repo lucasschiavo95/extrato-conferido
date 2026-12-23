@@ -2,18 +2,20 @@
 import { $, avisar, calar, plural } from "./util.js";
 import { E, aoMudar, atualizar, conferencia, desfazer, docPor, ehExemplo, lancPor, mudar, novoId, paginas, podeDesfazer, restaurar, tela } from "./estado.js";
 import { desenharAbas, ligarDocumento, mostrarDoc } from "./documento.js";
-import { desenharLista, desenharResumo, ligarLista, selecionar } from "./lista.js";
+import { desenharLista, desenharResumo, ligarLista, limparBusca, selecionar } from "./lista.js";
 import { abrirDados, abrirExportar, definirDownloads, ligarDialogos } from "./dialogos.js";
 import { definirIA, erros, ler, leituras, parar, temIA } from "./leituras.js";
 import { ErroDeArquivo, abrirArquivo, impressaoDigital } from "../leitura/arquivo.js";
-import { aplicarRegras } from "../regras/plano.js";
+import { aplicarRegras, chaveRegra } from "../regras/plano.js";
 import { localizar } from "../regras/conferencia.js";
 
 aoMudar(() => {
   $("desfazer").disabled = !podeDesfazer(); $("abreExportar").disabled = !E.lancs.length;
-  $("volta").hidden = E.docs.some(ehExemplo) || !E.docs.length;
+  const comExemplo = E.docs.some(ehExemplo);
+  $("volta").hidden = !E.docs.length || (comExemplo && assinatura(E) === exemploIntacto);
+  $("volta").textContent = comExemplo ? "Recomeçar exemplo" : "Abrir o exemplo";
   const titular = E.docs.find(d => d.meta?.titular)?.meta.titular;
-  $("cliente").textContent = E.docs.some(ehExemplo) ? `Exemplo fictício${E.docs.some(d => d.origem === "exemplo") ? ", com leitura preparada" : ""}` : titular || "Use documentos fictícios ou autorizados";
+  $("cliente").textContent = comExemplo ? `Exemplo fictício${E.docs.some(d => d.origem === "exemplo") ? ", com leitura preparada" : ""}` : titular || "Use documentos fictícios ou autorizados";
   document.querySelector("main").classList.toggle("vazia", !E.docs.length);
   desenharAbas(); desenharResumo(); desenharLista();
 });
@@ -50,6 +52,9 @@ function remover(id) {
 function voltar() { if (desfazer()) { mostrarDoc(); avisar("Desfeito."); } }
 
 // ---------- exemplo ----------
+// O que a pessoa pode ter mudado no exemplo. Serve para saber se há o que recomeçar.
+const assinatura = ({ docs, lancs }) => JSON.stringify([docs.map(d => [d.id, d.tipo, d.origem, d.meta]), lancs.map(l => [l.id, l.data, l.valor, l.sentido, l.historico, l.conta, l.conferido, !!l.separado])]);
+let exemploIntacto = "";
 async function montarExemplo() {
   const { documentos } = await (await fetch("./exemplos/leitura-preparada.json")).json(), docs = [], lancs = [];
   documentos.forEach((d, k) => {
@@ -57,7 +62,7 @@ async function montarExemplo() {
     docs.push({ id, nome: d.arquivo, tipo: d.tipo, meta: d.meta, temTexto, origem: "exemplo" });
     d.lancamentos.forEach((l, i) => lancs.push({ id: `${id}-${i}`, doc: id, linha: temTexto ? 1 : null, conferido: false, ...l }));
   });
-  aplicarRegras(lancs, E.regras, E.plano);
+  exemploIntacto = assinatura({ docs, lancs });
   return { docs, lancs };
 }
 async function abrirImagensDoExemplo() {
@@ -73,17 +78,24 @@ async function abrirImagensDoExemplo() {
 async function abrirExemplo() {
   leituras.forEach((_, id) => parar(id));
   const ex = await montarExemplo();
-  mudar(() => { Object.assign(E, ex); tela.doc = "e0"; tela.sel = null; });
+  // Esquece só o que foi aprendido com o exemplo, para a próxima demonstração começar igual
+  const doExemplo = [...ex.lancs, ...E.lancs.filter(l => ehExemplo(docPor(l.doc)))].map(chaveRegra);
+  mudar(() => { for (const k of doExemplo) delete E.regras[k]; Object.assign(E, ex); aplicarRegras(E.lancs, E.regras, E.plano); });
+  erros.clear(); tela.doc = "e0"; tela.filtro = "todos"; limparBusca(false); irParaPrimeiraPendencia();
+  avisar("Exemplo do começo.", { desfazer: voltar });
   await abrirImagensDoExemplo();
 }
 
+function irParaPrimeiraPendencia() {
+  atualizar();
+  selecionar(E.lancs.find(l => conferencia().situacao.get(l.id).pendente)?.id ?? null, { rolar: innerWidth > 940 });
+}
+
 async function iniciar(salvo) {
-  if (!restaurar(salvo)) {
-    Object.assign(E, await montarExemplo()); tela.doc = "e0"; atualizar();
-    tela.sel = E.lancs.find(l => conferencia().situacao.get(l.id).pendente)?.id ?? null;
-  }
-  atualizar(); mostrarDoc();
-  if (lancPor(tela.sel) && innerWidth > 940) selecionar(tela.sel, { rolar: true });
+  // Recupera antes de esperar qualquer coisa: um redesenho no meio gravaria uma sessão vazia por cima
+  const recuperado = restaurar(salvo), ex = await montarExemplo().catch(e => { if (recuperado) return null; throw e; });
+  if (recuperado) { atualizar(); selecionar(tela.sel, { rolar: innerWidth > 940 }); }
+  else { Object.assign(E, ex); aplicarRegras(E.lancs, E.regras, E.plano); tela.doc = "e0"; irParaPrimeiraPendencia(); }
   await abrirImagensDoExemplo();
 }
 
