@@ -1,0 +1,151 @@
+:root {
+  color-scheme: light dark;
+  --fundo: light-dark(#fff, #0c0d0c); --tinta: light-dark(#0b0b0b, #f1f4f2); --sub: light-dark(#565b58, #a3aaa6); --linha: light-dark(#dfe3e1, #2b2f2d);
+  --campo: light-dark(#b8f5d0, #143524); --claro: light-dark(#e6fbee, #13251b); --marca: light-dark(#0b0b0b, #b8f5d0); --sobre: light-dark(#fff, #0b0b0b);
+  --erro: light-dark(#b3261e, #ff9a90); --bom: light-dark(#0a6b3d, #7be3a8); --foco: light-dark(#0a7a45, #7be3a8);
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+html, body { height: 100% }
+body { margin: 0; display: flex; flex-direction: column; background: var(--fundo); color: var(--tinta); font: 15px/1.5 Inter, system-ui, sans-serif; overflow-x: clip }
+h1, h2, h3, .equacao b { font-family: "Space Grotesk", Inter, sans-serif }
+h1 { font-size: 22px; line-height: 1.1; margin: 0 }
+h2 { font-size: 20px; line-height: 1.2; margin: 0 }
+h3 { font-size: 16px; margin: 0 }
+p { margin: 0 }
+.sub, .nota { color: var(--sub); font-size: 14px }
+.ruim { color: var(--erro) } .bom { color: var(--bom) }
+
+/* controles */
+button, select, input, textarea { font: inherit; color: inherit }
+button { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--tinta); border-radius: 8px; background: var(--fundo); font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0 }
+button:hover { background: var(--claro) }
+button:disabled { opacity: .4; cursor: default }
+.forte, .forte:hover { background: var(--marca); color: var(--sobre); border-color: var(--marca) }
+.forte:hover:enabled { opacity: .85 }
+.leve { border-color: transparent; background: none; padding: 0 10px }
+.elo, .elo:hover { min-height: 0; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; font-weight: 500; white-space: normal; text-align: start }
+:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px }
+input, select, textarea { width: 100%; min-height: 44px; border: 1.5px solid var(--linha); border-radius: 8px; background: var(--fundo); padding: 8px 10px; font-size: 16px }
+label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px }
+.seg { display: flex; border: 1.5px solid var(--tinta); border-radius: 8px; overflow: hidden }
+.seg button { flex: 1 0 auto; border: 0; border-radius: 0; min-height: 41px; padding: 0 12px }
+.seg button:focus-visible { outline-offset: -4px }
+.seg [aria-pressed=true] { background: var(--marca); color: var(--sobre) }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px }
+.opcoes { position: fixed; z-index: 20; margin: 0; padding: 4px; list-style: none; overflow: auto; background: var(--fundo); border: 1.5px solid var(--tinta); border-radius: 8px; box-shadow: 0 8px 28px #0004 }
+.opcoes li { padding: 9px 10px; border-radius: 5px; cursor: pointer; line-height: 1.3 }
+.opcoes li b { font-variant-numeric: tabular-nums; margin-inline-end: 6px }
+.opcoes li:hover { background: var(--claro) } .opcoes .foco { background: var(--campo) }
+
+/* estrutura */
+header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 10px 20px; border-bottom: 1.5px solid var(--tinta) }
+nav { margin-inline-start: auto; display: flex; flex-wrap: wrap; gap: 8px }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr) }
+main.vazia { grid-template-columns: minmax(0, 1fr) } .vazia .lista { display: none } main.vazia .doc { height: auto; flex: 1 }
+
+/* documento */
+.doc { background: var(--campo); display: flex; flex-direction: column; overflow: hidden }
+.abas { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 12px 16px 2px }
+.abas:empty, .acaoDoc:empty { display: none }
+.abas button { flex: none; padding: 0 12px; display: flex; align-items: center; gap: 8px; max-width: 230px; font-size: 14px; font-weight: 500; border-color: transparent; background: color-mix(in srgb, var(--fundo) 45%, transparent) }
+.abas span { overflow: hidden; text-overflow: ellipsis }
+.abas b { background: var(--marca); color: var(--sobre); border-radius: 10px; min-width: 20px; padding: 0 6px; font-size: 13px; line-height: 20px }
+.abas i { font-style: normal; font-size: 13px }
+.abas [aria-pressed=true] { background: var(--fundo); border-color: var(--tinta); font-weight: 600 }
+.acaoDoc { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 16px; font-size: 14px }
+.acaoDoc p { flex: 1 1 180px }
+.quadro { flex: 1; min-height: 0; position: relative }
+.papel { --zoom: 1; position: absolute; inset: 0; overflow: auto; padding: 4px 16px 60px; scroll-behavior: smooth }
+.papel:focus-visible { outline-offset: -4px }
+.pagina { position: relative; width: calc(100% * var(--zoom)); margin: 0 auto 14px; background: #fff; box-shadow: 0 2px 14px #0004 }
+.pagina.foto { max-width: calc(520px * var(--zoom)) }
+.pagina img { display: block; width: 100%; height: 100% }
+.risco { position: absolute; background: #ffd84d; mix-blend-mode: multiply; border-radius: 3px; pointer-events: none }
+.lentes { position: absolute; right: 24px; bottom: 14px; display: flex; align-items: center; background: var(--fundo); border: 1.5px solid var(--tinta); border-radius: 8px }
+.lentes button { border: 0; min-width: 44px; min-height: 41px; padding: 0; font-size: 20px; background: none }
+.lentes span { min-width: 46px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums }
+.vazio { margin: 12vh auto 0; max-width: 360px; text-align: center }
+.vazio .acoes { justify-content: center }
+.esconder { display: none }
+
+/* lançamentos */
+.lista { display: flex; flex-direction: column; overflow: hidden }
+.resumo { flex: none; padding: 14px 20px 12px; border-bottom: 1.5px solid var(--linha) }
+.titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.titulo button { margin: -6px -10px -6px 0; font-size: 14px }
+.equacao { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px }
+.equacao div { display: flex; align-items: end; gap: 12px }
+.equacao i { font: 500 19px/1.35 "Space Grotesk", Inter, sans-serif; color: var(--sub) } .equacao i:empty { display: none }
+.equacao small { display: block; font-size: 13px; color: var(--sub) }
+.equacao b { font-size: 19px; line-height: 1.35; font-weight: 500; font-variant-numeric: tabular-nums }
+.avanco { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px }
+.avanco div { flex: 1; height: 8px; border-radius: 4px; background: var(--linha); overflow: hidden }
+.avanco span { display: block; height: 100%; background: var(--bom); border-radius: 4px; transition: width .25s }
+.barra { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1.5px solid var(--linha) }
+.barra input { flex: 1 1 110px; width: auto }
+.barra .seg { flex: none }
+.rol { flex: 1; min-height: 0; overflow: auto }
+table { width: 100%; border-collapse: collapse }
+th { position: sticky; top: 0; z-index: 1; background: var(--fundo); text-align: start; font-size: 13px; font-weight: 500; color: var(--sub); padding: 8px 6px; border-bottom: 1.5px solid var(--linha) }
+td { padding: 9px 6px; border-bottom: 1px solid var(--linha); vertical-align: top }
+th:first-child, td:first-child { padding-inline-start: 20px; width: 66px } th:last-child, td:last-child { padding-inline-end: 20px }
+.v { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums } .entrada { font-weight: 600 }
+.l { cursor: pointer } .l:hover, .aberto, .editor { background: var(--claro) } .aberto td { border-bottom-color: transparent }
+.abre, .abre:hover { display: block; min-height: 0; width: 100%; padding: 0; border: 0; border-radius: 3px; background: none; font-weight: inherit; text-align: start; white-space: normal }
+.aberto .abre { font-weight: 600 }
+.etiqueta { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 5px; background: var(--marca); color: var(--sobre); font-size: 13px; font-weight: 500 }
+.nota { display: block; font-size: 13px; margin-top: 2px } .conta-c { display: none }
+.editor > td { padding: 4px 20px 18px } .editor td > ul { margin: 0 0 12px; padding-inline-start: 18px }
+.form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end; margin-bottom: 10px }
+.form > * { grid-column: span 2 } .form .w3 { grid-column: span 3 } .form .sub { padding-bottom: 10px }
+.nada { padding: 48px 20px; text-align: center; color: var(--sub) } .nada > * + * { margin-top: 14px } .nada h2 { color: var(--tinta) }
+.teclas { flex: none; padding: 8px 20px; border-top: 1px solid var(--linha); font-size: 13px; color: var(--sub) }
+kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin-inline: 8px 2px; border: 1px solid var(--linha); border-radius: 4px; font: inherit; text-align: center } kbd + kbd { margin-inline-start: 0 } .teclas kbd:first-child { margin-inline-start: 0 }
+
+/* por cima */
+.solta { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: color-mix(in srgb, var(--campo) 92%, transparent); border: 5px dashed var(--tinta); pointer-events: none; font: 700 28px "Space Grotesk", Inter, sans-serif; text-align: center }
+.aviso { position: fixed; z-index: 25; left: 21.5%; bottom: 72px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(520px, 40vw); min-height: 52px; padding: 8px 18px; border-radius: 10px; background: var(--marca); color: var(--sobre); box-shadow: 0 6px 24px #0005 }
+.aviso button { min-height: 40px; margin-inline-end: -10px; background: none; border-color: currentColor }
+dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 22px; border: 1.5px solid var(--tinta); border-radius: 14px; background: var(--fundo); color: var(--tinta) }
+dialog::backdrop { background: #0008 }
+dialog h2 { margin-bottom: 4px; overflow-wrap: anywhere } dialog h3 { margin-top: 14px }
+.opcao { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--linha) } .opcao h3 { margin: 0 } .opcao p { font-size: 14px; color: var(--sub) } .opcao button { flex: none }
+.alertas { margin: 14px 0; padding: 10px 14px 10px 32px; background: var(--campo); border-radius: 8px } .certo { margin: 12px 0; color: var(--bom); font-weight: 600 }
+.dupla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px } .cheio { grid-column: 1 / -1 }
+textarea { min-height: 190px; margin: 12px 0 4px; font: 14px/1.5 ui-monospace, monospace }
+details { margin-top: 14px } summary { cursor: pointer; font-weight: 600; min-height: 32px }
+.regras { list-style: none; margin: 6px 0 0; padding: 0 } .regras li { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: center; border-top: 1px solid var(--linha) } .regras i { font-style: normal; color: var(--sub); font-size: 13px }
+
+@media (hover: none) { .teclas { display: none } }
+@media (max-width: 940px) {
+  html, body { height: auto }
+  html { scroll-padding-top: calc(max(42vh, 290px) + 8px) }
+  main { display: block }
+  .doc { height: 42vh; min-height: 290px; position: sticky; top: 0; z-index: 5; border-bottom: 1.5px solid var(--tinta) }
+  .doc.curto { height: auto; min-height: 0 } .doc.curto .quadro, .doc.curto .acaoDoc { display: none }
+  .doc.curto .abas { padding-bottom: 12px }
+  .esconder { display: block; position: absolute; left: 24px; bottom: 14px; min-height: 44px; font-size: 14px }
+  .doc.curto .esconder { position: static; margin: 0 16px 12px }
+  .papel { padding-bottom: 66px }
+  main.vazia { display: grid; min-height: 70vh }
+  .aviso { left: 50%; bottom: 14px; max-width: calc(100vw - 32px) }
+  .lista, .rol { overflow: visible } th { position: static } .teclas { display: none }
+}
+@media (max-width: 560px) {
+  header { padding: 10px 16px } h1 { font-size: 20px }
+  nav { width: 100%; margin: 0; display: grid; grid-template-columns: repeat(3, auto); gap: 6px } nav button { padding: 0 6px; font-size: 14px; border-color: var(--linha) } nav #volta { grid-column: 1 / -1 } nav .forte { border-color: var(--marca) }
+  .resumo, .barra { padding-inline: 16px }
+  .equacao { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px } .equacao i { display: none }
+  .barra input { order: 3; flex-basis: 60% } .barra #desfazer { order: 4 } .barra .seg { flex: 1 1 100% } .barra #proxima { order: 2; flex: 1 1 100% }
+  .col-c { display: none } .conta-c { display: block }
+  th:first-child, td:first-child { padding-inline-start: 16px; width: 58px } th:last-child, td:last-child { padding-inline-end: 16px }
+  .editor > td { padding-inline: 16px } .form > *, .form .w3 { grid-column: span 6 } .form .meio { grid-column: span 3 } .editor .forte { flex: 1 1 100% }
+  .opcao { display: block } .opcao button { width: 100%; margin-top: 10px }
+  .abas { padding-top: 8px } .acaoDoc { padding-block: 4px; flex-wrap: nowrap; font-size: 13px } .acaoDoc p { flex: 1 1 0; line-height: 1.3 } .acaoDoc p:not([role], #andamento) { display: none } .acaoDoc .leve { margin-inline-start: auto } .acaoDoc button { font-size: 14px; padding: 0 10px; min-height: 40px }
+  .lentes { right: 16px; bottom: 10px } .esconder { left: 16px; bottom: 10px }
+}
+@media (max-width: 370px) { nav button { font-size: 13px; padding: 0 2px } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important } }

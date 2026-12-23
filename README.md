@@ -10,12 +10,13 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 - Compara cada valor com o texto do PDF. Valor que não está lá vira pendência.
 - Soma tudo e compara com o saldo inicial, o final e os do meio.
 - Aponta lançamento repetido, data fora do período, conta duvidosa e leitura de foto.
+- Aponta o mesmo documento enviado duas vezes e evita lançar em dobro o comprovante que já está no extrato.
 - Aprende a conta escolhida para cada pessoa ou empresa e aceita o plano de contas do escritório.
 - Exporta Excel, CSV em partida dobrada e OFX.
 
 ## O que ficou de fora, de propósito
 
-- Login, vários clientes e histórico. Fechou a página, os lançamentos somem.
+- Login, vários clientes e histórico. Os lançamentos ficam só na aba aberta: sobrevivem a recarregar e somem ao fechar. As imagens não ficam guardadas.
 - Integração com sistema contábil. O CSV é genérico.
 - WhatsApp, cobrança de documentos e nota fiscal eletrônica.
 - Cálculo de imposto ou retenção.
@@ -28,17 +29,36 @@ A demo é para documentos fictícios. O arquivo enviado vai para o Claude pela c
 
 - Os totais só são verificáveis quando o extrato traz saldo inicial e final.
 - Em foto não há texto para comparar, então todo lançamento de foto pede conferência humana.
+- Fatura de cartão é lida, mas sem conferência de saldo.
 - O OFX não leva a conta escolhida nem os recibos pagos em dinheiro.
 - A leitura real pelo Claude ainda não foi medida. O teste de tela usa uma IA simulada.
 - O OFX passou em um leitor independente, mas não foi importado em nenhum sistema contábil.
 - Quem abrir a página sem conta no Claude não consegue ler documentos nem baixar arquivos.
 
-## Arquivos
+## Atalhos
 
-- `site/nucleo.js`: regras, conferências e exportação, sem tela e sem IA.
-- `site/leitura.js`: abre PDF e foto e pede a leitura ao Claude.
-- `site/app.js` e `site/index.html`: a tela.
+`↑` e `↓` navegam, `C` aceita e vai para a próxima pendência, `P` pula para a próxima, `Ctrl+Enter` aceita enquanto se digita, `Ctrl+Z` desfaz.
+
+## Código
+
+Sem etapa de build: são módulos JavaScript servidos como estão.
+
+- `site/regras/`: valores, plano de contas, conferências, resposta da IA e exportação. Não conhece tela nem IA.
+- `site/leitura/`: abre PDF e foto (`arquivo.js`) e pede a leitura ao Claude (`ia.js`).
+- `site/tela/`: estado com desfazer, documento, lista, seletor de conta, janelas e fila de leitura. `app.js` liga tudo.
 - `site/exemplos/`: documentos fictícios, criados por `ferramentas/gerar_exemplos.py`.
-- `testes/`: `npm test` para as regras; `NODE_PATH=$(npm root -g) node testes/tela.mjs` para a tela, com IA simulada e Playwright.
+- `site/lib/`: pdf.js (Apache 2.0) e os decodificadores de PDF escaneado, com as licenças ao lado.
 
-O pdf.js (Apache 2.0) está em `site/lib/`. As fontes dos documentos fictícios, Caveat e Share Tech Mono, são OFL.
+As fontes dos documentos fictícios, Caveat e Share Tech Mono, são OFL.
+
+## Testes
+
+```bash
+npm test
+```
+
+```bash
+NODE_PATH=$(npm root -g) node testes/tela.mjs
+```
+
+O primeiro cobre as regras. O segundo abre a página no Chromium com Playwright, uma IA simulada e uma política de segurança parecida com a do claude.ai. `SO="celular"` antes do comando roda só os cenários com esse nome.

@@ -1,0 +1,113 @@
+// As conferências que não dependem da IA: origem do valor, saldo, repetição e comprovante casado.
+import { diasEntre, formatar, lerValor } from "./valores.js";
+import { chaveRegra } from "./plano.js";
+
+const DIAS_COMPROVANTE = 3;
+const comSinal = l => (l.sentido === "C" ? 1 : -1) * (l.valor || 0);
+
+// Acha no texto do PDF a linha de onde saiu cada lançamento. A linha indicada pela IA só vale se o valor
+// estiver escrito nela; senão procura o valor na página, na ordem. Sem achar, fica sem linha e vira pendência.
+export function localizar(lancs, paginas) {
+  const usadas = new Set();
+  const chave = (pagina, linha) => `${pagina}:${linha}`;
+  const contem = (linha, valor) => (linha.texto.match(/\d[\d.]*,\d{2}/g) || []).some(t => lerValor(t) === valor);
+  const linhasDe = l => paginas[l.pagina - 1]?.linhas || [];
+
+  for (const l of lancs) {
+    const indicada = linhasDe(l)[l.linha - 1];
+    const serve = indicada && l.valor != null && contem(indicada, l.valor) && !usadas.has(chave(l.pagina, l.linha));
+    if (serve) usadas.add(chave(l.pagina, l.linha));
+    else l.linha = null;
+  }
+  for (const l of lancs) {
+    if (l.linha || l.valor == null) continue;
+    const i = linhasDe(l).findIndex((linha, k) => !usadas.has(chave(l.pagina, k + 1)) && contem(linha, l.valor));
+    if (i >= 0) { l.linha = i + 1; usadas.add(chave(l.pagina, l.linha)); }
+  }
+}
+
+// Recibo pago pela conta é a mesma despesa que já está no extrato: casa os dois para não lançar em dobro.
+// Devolve Map de id do recibo para id do lançamento do extrato.
+export function casar(docs, lancs) {
+  const tipo = new Map(docs.map(d => [d.id, d.tipo])), usados = new Set(), pares = new Map();
+  const doExtrato = lancs.filter(l => tipo.get(l.doc) === "extrato" && l.data);
+  for (const r of lancs) {
+    if (tipo.get(r.doc) !== "recibo" || r.separado || r.valor == null || !r.data) continue;
+    const [melhor] = doExtrato
+      .filter(e => !usados.has(e.id) && e.sentido === r.sentido && e.valor === r.valor && diasEntre(e.data, r.data) <= DIAS_COMPROVANTE)
+      .sort((a, b) => diasEntre(a.data, r.data) - diasEntre(b.data, r.data));
+    if (melhor) { usados.add(melhor.id); pares.set(r.id, melhor.id); }
+  }
+  return pares;
+}
+
+export function conferirSaldo(doc, lancs) {
+  const { saldoInicial: ini = null, saldoFinal: fim = null } = doc.meta || {};
+  const meus = lancs.filter(l => l.doc === doc.id);
+  const somar = sentido => meus.reduce((s, l) => s + (l.sentido === sentido ? l.valor || 0 : 0), 0);
+  const entradas = somar("C"), saidas = somar("D");
+  const calculado = ini === null ? null : ini + entradas - saidas;
+
+  // Primeiro saldo impresso no meio do extrato que não bate com a soma até ali
+  let quebra = null, corrente = ini;
+  if (ini !== null) for (const l of meus) {
+    corrente += comSinal(l);
+    if (l.saldoApos != null && corrente !== l.saldoApos) { quebra = { id: l.id, diferenca: l.saldoApos - corrente }; break; }
+  }
+  const diferenca = calculado === null || fim === null ? null : fim - calculado;
+  return { ini, fim, entradas, saidas, calculado, diferenca, fecha: diferenca === null ? null : diferenca === 0 && !quebra, quebra };
+}
+
+// Mesmo lançamento no mesmo documento, ou em outro documento que pode ser cópia dele
+function acharRepetidos(docs, lancs) {
+  const doc = new Map(docs.map(d => [d.id, d])), grupos = new Map(), repetidos = new Map();
+  for (const l of lancs) {
+    if (l.valor == null || !l.data) continue;
+    const d = doc.get(l.doc);
+    // Em recibo o nome pode ser lido de dois jeitos, então basta data e valor
+    const chave = d.tipo === "recibo" ? `r|${l.data}|${l.sentido}|${l.valor}` : `e|${d.meta?.conta || ""}|${l.data}|${l.valor}|${chaveRegra(l)}`;
+    grupos.has(chave) ? grupos.get(chave).push(l) : grupos.set(chave, [l]);
+  }
+  for (const grupo of grupos.values()) for (const l of grupo) {
+    if (grupo.length === 1) break;
+    const fora = grupo.find(x => x.doc !== l.doc);
+    repetidos.set(l.id, fora ? { fora: doc.get(fora.doc).nome } : {});
+  }
+  return repetidos;
+}
+
+// Pendências de cada lançamento. "conferido" quer dizer que uma pessoa olhou e aceitou.
+// "trava" é o que ninguém pode aceitar sem corrigir: falta valor, data ou conta.
+export function conferir({ docs, lancs, plano }) {
+  const doc = new Map(docs.map(d => [d.id, d])), lanc = new Map(lancs.map(l => [l.id, l]));
+  const contas = new Set(plano.map(c => c.codigo));
+  const pares = casar(docs, lancs), comprovante = new Map([...pares].map(([r, e]) => [e, r]));
+  const repetidos = acharRepetidos(docs, lancs);
+  const saldos = new Map(docs.filter(d => d.tipo === "extrato").map(d => [d.id, conferirSaldo(d, lancs)]));
+  const situacao = new Map();
+
+  for (const l of lancs) {
+    const d = doc.get(l.doc), { inicio, fim } = d.meta || {}, casado = pares.has(l.id), semConta = !casado && !contas.has(l.conta);
+    const motivos = [], anotar = (curto, texto) => motivos.push({ curto, texto });
+
+    if (l.valor == null) anotar("Sem valor", "Não foi possível ler o valor.");
+    if (!l.data) anotar("Sem data", "Não foi possível ler a data.");
+    else if (inicio && fim && (l.data < inicio || l.data > fim)) anotar("Fora do período", "A data está fora do período do extrato.");
+    if (d.temTexto && !l.linha && !l.manual && l.valor != null) anotar("Valor não está no PDF", "Este valor não aparece no texto do documento. Confira antes de aceitar.");
+    const quebra = saldos.get(l.doc)?.quebra;
+    if (quebra?.id === l.id) anotar("Saldo diverge aqui", `O saldo impresso aqui difere em R$ ${formatar(Math.abs(quebra.diferenca))} da soma. Falta, sobra ou está errado um lançamento até esta linha.`);
+    const rep = repetidos.get(l.id);
+    if (rep) anotar("Repetido", rep.fora ? `O mesmo lançamento aparece em ${rep.fora}. Pode ser o mesmo documento enviado duas vezes.` : "Há outro lançamento igual no mesmo dia. Pode ser cobrança em dobro.");
+    if (semConta) anotar("Sem conta", "Falta escolher a conta.");
+    else if (!casado && l.duvida) {
+      const recibo = lanc.get(comprovante.get(l.id));
+      anotar("Confirme a conta", recibo ? `O extrato não diz o que foi comprado. O comprovante diz: ${recibo.historico}.` : l.duvida);
+    }
+    if (l.ilegivel) anotar("Leitura incerta", l.ilegivel);
+    else if (!d.temTexto && !l.manual) anotar("Compare com a foto", "Lido de imagem. Compare data e valor com a foto.");
+
+    const trava = l.valor == null || !l.data || semConta;
+    situacao.set(l.id, { motivos, trava, pendente: trava || (motivos.length > 0 && !l.conferido) });
+  }
+  return { situacao, saldos, pares, comprovante, pendentes: lancs.filter(l => situacao.get(l.id).pendente).length };
+}

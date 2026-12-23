@@ -1,0 +1,113 @@
+// Janelas: exportar, plano de contas e dados do documento.
+import { $, avisar, esc, plural } from "./util.js";
+import { E, conferencia, contaPor, desfazer, docPor, mudar, salvarPlano, tela } from "./estado.js";
+import { htmlSeletor, ligarSeletor } from "./seletor.js";
+import { proximaPendencia, textoPendencias } from "./lista.js";
+import { PLANO_EXEMPLO, contrapartidas, lerPlano } from "../regras/plano.js";
+import { dataBR, formatar, lerData, lerSaldo, semAcento } from "../regras/valores.js";
+import { foraDoOFX, gerarCSV, gerarOFX, gerarTabela, gerarXLSX, gerarZip, nomeBase } from "../regras/exportacao.js";
+
+let downloads = null;
+export const definirDownloads = d => { downloads = d; };
+
+// ---------- exportar ----------
+const comLancamentos = () => E.docs.filter(d => d.tipo === "extrato" && E.lancs.some(l => l.doc === d.id));
+
+export function abrirExportar() {
+  const { pendentes, saldos, pares } = conferencia(), alertas = [], contas = contrapartidas(E.plano, E.contas), extratos = comLancamentos();
+  if (pendentes) alertas.push(`${textoPendencias(pendentes)}. ${pendentes === 1 ? "Sai marcado" : "Saem marcados"} como Pendente. <button class="elo" data-pendencias>Conferir agora</button>`);
+  for (const d of extratos) {
+    if (saldos.get(d.id).fecha === false) alertas.push(`O saldo de ${esc(d.nome)} não fecha.`);
+    const fora = foraDoOFX(E, d); if (fora) alertas.push(`${plural(fora, "lançamento", "lançamentos")} de ${esc(d.nome)} sem data ou valor ${fora === 1 ? "fica" : "ficam"} fora do OFX.`);
+  }
+  if (extratos.some(d => !contaPor(d.contaContabil)) && !contas.banco) alertas.push(`Falta dizer qual é a conta do banco. <button class="elo" data-plano>Abrir plano de contas</button>`);
+  if (!contas.caixa && E.lancs.some(l => docPor(l.doc).tipo === "recibo" && !pares.has(l.id))) alertas.push(`Falta dizer qual é a conta do caixa. <button class="elo" data-plano>Abrir plano de contas</button>`);
+  if (!downloads) alertas.push("Baixar arquivos não funciona nesta visualização. Use Copiar tabela e cole na sua planilha.");
+
+  $("alertas").innerHTML = alertas.map(a => `<li>${a}</li>`).join(""); $("alertas").hidden = !alertas.length; $("tudoCerto").hidden = !!alertas.length;
+  $("nomeArquivo").textContent = nomeBase(E);
+  for (const id of ["xlsx", "csv", "zip"]) $(id).disabled = !downloads;
+  $("zip").disabled ||= !extratos.length;
+  $("erroExportar").textContent = "";
+  $("dExportar").showModal();
+}
+async function salvar(extensao, gerar) {
+  const filename = `${nomeBase(E)}.${extensao}`;
+  try { await downloads.save({ filename, data: gerar(E) }); $("dExportar").close(); avisar(`${filename} foi para os downloads.`); }
+  catch (e) { $("erroExportar").textContent = { declined: "Download cancelado.", rate_limited: "Já há um download em andamento. Tente em instantes." }[e?.code] || "Não foi possível baixar aqui. Use Copiar tabela."; }
+}
+function gerarPacote(estado) {
+  const base = nomeBase(estado), itens = [[`${base}.xlsx`, gerarXLSX(estado)], [`${base}.csv`, gerarCSV(estado)]], usados = new Set();
+  for (const d of comLancamentos()) {
+    const ofx = gerarOFX(estado, d); if (!ofx) continue;
+    const raiz = semAcento(d.nome).replace(/\.\w+$/, "").replace(/[^\w-]+/g, "-") || "extrato";
+    let nome = raiz; for (let i = 2; usados.has(nome); i++) nome = `${raiz}-${i}`;
+    usados.add(nome); itens.push([`${nome}.ofx`, ofx]);
+  }
+  return gerarZip(itens);
+}
+async function copiar() {
+  try { await navigator.clipboard.writeText(gerarTabela(E)); $("dExportar").close(); avisar("Tabela copiada. Cole no Excel ou no Google Planilhas."); }
+  catch { $("erroExportar").textContent = "O navegador não deixou copiar."; }
+}
+
+// ---------- plano de contas ----------
+let escolhidas = {};
+function desenharContrapartidas() {
+  const plano = lerPlano($("plano").value), atual = contrapartidas(plano, escolhidas), achar = c => plano.find(x => x.codigo === c);
+  $("planoQtd").textContent = plural(plano.length, "conta reconhecida", "contas reconhecidas");
+  $("contrapartidas").innerHTML = `<div>${htmlSeletor("p-banco", achar(atual.banco), "Conta do banco")}</div><div>${htmlSeletor("p-caixa", achar(atual.caixa), "Conta do caixa")}</div>`;
+  ligarSeletor($("p-banco"), plano, atual.banco, c => { escolhidas.banco = c; }); ligarSeletor($("p-caixa"), plano, atual.caixa, c => { escolhidas.caixa = c; });
+}
+function desenharRegras() {
+  const regras = Object.entries(E.regras);
+  $("regrasTitulo").textContent = regras.length ? plural(regras.length, "categoria aprendida", "categorias aprendidas") : "Nenhuma categoria aprendida ainda";
+  $("regras").innerHTML = regras.map(([k, c]) => `<li><span>${esc(k.slice(2))} <i>${k[0] === "C" ? "entrada" : "saída"}</i></span><span>${esc(contaPor(c)?.nome || `${c}, fora do plano`)}</span><button class="leve" data-esquecer="${esc(k)}" aria-label="Esquecer ${esc(k.slice(2))}">Esquecer</button></li>`).join("");
+}
+export function abrirPlano() {
+  $("plano").value = E.plano.map(c => `${c.codigo};${c.nome}`).join("\n"); escolhidas = { ...E.contas }; $("erroPlano").textContent = "";
+  desenharContrapartidas(); desenharRegras(); $("dPlano").showModal(); $("plano").setSelectionRange(0, 0); $("plano").scrollTop = 0;
+}
+function gravarPlano() {
+  const plano = lerPlano($("plano").value);
+  if (!plano.length) { $("erroPlano").textContent = "Nenhuma conta reconhecida. Escreva uma por linha, como 4.2.01;Aluguel"; return; }
+  salvarPlano(plano, escolhidas); $("dPlano").close();
+  const orfaos = E.lancs.filter(l => l.conta && !contaPor(l.conta)).length;
+  avisar(`Plano salvo com ${plural(plano.length, "conta", "contas")}.${orfaos ? ` ${plural(orfaos, "lançamento ficou", "lançamentos ficaram")} sem conta. Leia de novo com a IA ou escolha à mão.` : ""}`, { tempo: orfaos ? 9000 : 4500 });
+}
+
+// ---------- dados do documento ----------
+let contaDoBanco = "";
+export function abrirDados() {
+  const d = docPor(tela.doc), m = d.meta || {}, preencher = (id, v) => { $(id).value = v ?? ""; };
+  $("tituloDados").textContent = d.nome; $("erroDados").textContent = "";
+  $("d-tipo").value = d.tipo; preencher("d-titular", m.titular); preencher("d-ini", formatar(m.saldoInicial)); preencher("d-fim", formatar(m.saldoFinal));
+  preencher("d-de", dataBR(m.inicio)); preencher("d-ate", dataBR(m.fim)); preencher("d-agencia", m.agencia); preencher("d-conta", m.conta);
+  contaDoBanco = contaPor(d.contaContabil)?.codigo || contrapartidas(E.plano, E.contas).banco;
+  $("d-contabil").innerHTML = htmlSeletor("d-banco", contaPor(contaDoBanco), "Conta contábil deste banco"); ligarSeletor($("d-banco"), E.plano, contaDoBanco, c => { contaDoBanco = c; });
+  mostrarCamposExtrato(); $("dDados").showModal();
+}
+const mostrarCamposExtrato = () => { $("soExtrato").hidden = $("d-tipo").value !== "extrato"; };
+function gravarDados() {
+  const ler = (id, f, erro) => { const t = $(id).value.trim(); if (!t) return null; const v = f(t); if (v === null) throw { id, erro }; return v; };
+  try {
+    const d = docPor(tela.doc), tipo = $("d-tipo").value;
+    const novo = { titular: $("d-titular").value.trim(), saldoInicial: ler("d-ini", lerSaldo, "Saldo inicial inválido."), saldoFinal: ler("d-fim", lerSaldo, "Saldo final inválido."), inicio: ler("d-de", lerData, "Data de início inválida."), fim: ler("d-ate", lerData, "Data de fim inválida."), agencia: $("d-agencia").value.trim(), conta: $("d-conta").value.trim() };
+    if (novo.inicio && novo.fim && novo.inicio > novo.fim) throw { id: "d-de", erro: "O início vem depois do fim." };
+    mudar(() => { d.tipo = tipo; d.meta = { ...d.meta, ...novo }; d.contaContabil = contaDoBanco; });
+    $("dDados").close(); avisar("Dados atualizados.", { desfazer });
+  } catch (e) { if (!e.erro) throw e; $("erroDados").textContent = e.erro; $(e.id).focus(); }
+}
+
+export function ligarDialogos() {
+  for (const b of document.querySelectorAll("[data-fecha]")) b.onclick = () => b.closest("dialog").close();
+  for (const d of document.querySelectorAll("dialog")) d.addEventListener("click", e => { if (e.target === d) d.close(); }); // clique fora fecha
+  $("abreExportar").onclick = abrirExportar; $("abrePlano").onclick = abrirPlano;
+  $("alertas").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("dExportar").close(); b.dataset.plano !== undefined ? abrirPlano() : proximaPendencia(null); };
+  $("xlsx").onclick = () => salvar("xlsx", gerarXLSX); $("csv").onclick = () => salvar("csv", gerarCSV); $("zip").onclick = () => salvar("zip", gerarPacote); $("copiar").onclick = copiar;
+  $("plano").addEventListener("input", desenharContrapartidas); $("salvaPlano").onclick = gravarPlano;
+  $("planoPadrao").onclick = () => { $("plano").value = PLANO_EXEMPLO; escolhidas = {}; desenharContrapartidas(); };
+  $("regras").onclick = e => { const k = e.target.dataset.esquecer; if (k) { mudar(() => { delete E.regras[k]; }); desenharRegras(); } };
+  $("d-tipo").onchange = mostrarCamposExtrato; $("salvaDados").onclick = gravarDados;
+  $("dDados").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("input") && !e.defaultPrevented) { e.preventDefault(); gravarDados(); } });
+}

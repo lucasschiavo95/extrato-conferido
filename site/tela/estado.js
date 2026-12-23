@@ -1,0 +1,69 @@
+// O estado da conferência, com desfazer e com o que sobrevive a recarregar a página.
+// Plano e regras ficam no navegador. Lançamentos ficam só nesta aba e somem quando ela fecha.
+import { PLANO_EXEMPLO, lerPlano } from "../regras/plano.js";
+import { conferir } from "../regras/conferencia.js";
+import { buscar, guardar } from "./util.js";
+
+const planoSalvo = lerPlano(buscar("localStorage", "ec.plano", PLANO_EXEMPLO));
+export const E = {
+  docs: [], lancs: [],
+  plano: planoSalvo.length ? planoSalvo : lerPlano(PLANO_EXEMPLO),
+  contas: buscar("localStorage", "ec.contas", {}),
+  regras: buscar("localStorage", "ec.regras", {}),
+};
+export const tela = { doc: null, sel: null, filtro: "todos", busca: "" };
+export const paginas = new Map(); // imagens dos documentos: grandes demais para guardar junto
+
+export const docPor = id => E.docs.find(d => d.id === id);
+export const lancPor = id => E.lancs.find(l => l.id === id);
+export const contaPor = codigo => E.plano.find(c => c.codigo === codigo);
+export const ehExemplo = d => /^e\d+$/.test(d.id);
+let contador = Date.now();
+export const novoId = () => "x" + (contador++).toString(36);
+
+let resultado = conferir(E);
+export const conferencia = () => resultado;
+
+const pilha = [], ouvintes = [];
+export const aoMudar = f => ouvintes.push(f);
+const foto = () => JSON.stringify({ docs: E.docs, lancs: E.lancs, regras: E.regras });
+const sessao = () => ({ docs: E.docs, lancs: E.lancs, doc: tela.doc, sel: tela.sel, filtro: tela.filtro });
+
+// Refaz as conferências e a tela. Toda mudança passa por aqui.
+export function atualizar() {
+  if (!lancPor(tela.sel)) tela.sel = null;
+  if (!docPor(tela.doc)) tela.doc = E.docs[0]?.id ?? null;
+  resultado = conferir(E);
+  ouvintes.forEach(f => f());
+  guardar("sessionStorage", "ec.sessao", sessao());
+  window.claude?.hot?.snapshot(sessao);
+}
+export function mudar(f) {
+  const antes = foto();
+  f();
+  if (foto() !== antes) { pilha.push(antes); if (pilha.length > 80) pilha.shift(); }
+  guardar("localStorage", "ec.regras", E.regras);
+  atualizar();
+}
+export const podeDesfazer = () => pilha.length > 0;
+export function desfazer() {
+  if (!pilha.length) return false;
+  Object.assign(E, JSON.parse(pilha.pop()));
+  guardar("localStorage", "ec.regras", E.regras);
+  atualizar();
+  return true;
+}
+export function salvarPlano(plano, contas) {
+  Object.assign(E, { plano, contas });
+  guardar("localStorage", "ec.plano", plano.map(c => `${c.codigo};${c.nome}`).join("\n"));
+  guardar("localStorage", "ec.contas", contas);
+  atualizar();
+}
+export function restaurar(salvo) {
+  const s = Array.isArray(salvo?.docs) && salvo.docs.length ? salvo : buscar("sessionStorage", "ec.sessao", null);
+  if (!Array.isArray(s?.docs) || !Array.isArray(s.lancs) || !s.docs.length) return false;
+  const ids = new Set(s.docs.map(d => d.id));
+  Object.assign(E, { docs: s.docs, lancs: s.lancs.filter(l => ids.has(l.doc)) });
+  Object.assign(tela, { doc: s.doc ?? s.docAtual, sel: s.sel, filtro: s.filtro === "pend" ? "pend" : "todos" });
+  return true;
+}

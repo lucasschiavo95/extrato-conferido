@@ -1,1 +1,1 @@
-{"name":"extrato-conferido","private":true,"type":"module","scripts":{"test":"node --test testes/nucleo.test.js"}}
+{"name":"extrato-conferido","private":true,"type":"module","scripts":{"test":"node --test testes/regras.test.js"}}

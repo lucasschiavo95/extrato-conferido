@@ -1,0 +1,110 @@
+// Início: liga as partes, recebe arquivos e carrega o exemplo.
+import { $, avisar, calar, plural } from "./util.js";
+import { E, aoMudar, atualizar, conferencia, desfazer, docPor, ehExemplo, lancPor, mudar, novoId, paginas, podeDesfazer, restaurar, tela } from "./estado.js";
+import { desenharAbas, ligarDocumento, mostrarDoc } from "./documento.js";
+import { desenharLista, desenharResumo, ligarLista, selecionar } from "./lista.js";
+import { abrirDados, abrirExportar, definirDownloads, ligarDialogos } from "./dialogos.js";
+import { definirIA, erros, ler, leituras, parar, temIA } from "./leituras.js";
+import { ErroDeArquivo, abrirArquivo, impressaoDigital } from "../leitura/arquivo.js";
+import { aplicarRegras } from "../regras/plano.js";
+import { localizar } from "../regras/conferencia.js";
+
+aoMudar(() => {
+  $("desfazer").disabled = !podeDesfazer(); $("abreExportar").disabled = !E.lancs.length;
+  $("volta").hidden = E.docs.some(ehExemplo) || !E.docs.length;
+  const titular = E.docs.find(d => d.meta?.titular)?.meta.titular;
+  $("cliente").textContent = E.docs.some(ehExemplo) ? `Exemplo fictício${E.docs.some(d => d.origem === "exemplo") ? ", com leitura preparada" : ""}` : titular || "Use documentos fictícios ou autorizados";
+  document.querySelector("main").classList.toggle("vazia", !E.docs.length);
+  desenharAbas(); desenharResumo(); desenharLista();
+});
+
+// ---------- arquivos ----------
+async function receber(arquivos) {
+  const novos = [], recusados = [];
+  for (const f of arquivos) {
+    avisar(`Abrindo ${f.name}`, { tempo: 60000 });
+    try {
+      const digital = await impressaoDigital(f);
+      if (digital && E.docs.some(d => d.digital === digital)) throw new ErroDeArquivo("já está aberto.");
+      const a = await abrirArquivo(f, f.name, (n, total) => avisar(`Abrindo ${f.name}, página ${n} de ${total}`, { tempo: 60000 })), id = novoId();
+      paginas.set(id, a.paginas); novos.push(id);
+      mudar(() => { // o exemplo sai de cena para não casar com documento de verdade
+        E.docs = E.docs.filter(d => !ehExemplo(d)); E.lancs = E.lancs.filter(l => docPor(l.doc));
+        E.docs.push({ id, nome: f.name, tipo: "recibo", meta: {}, temTexto: a.temTexto, origem: "", digital });
+      });
+    } catch (e) { recusados.push(`${f.name} ${e instanceof ErroDeArquivo ? e.message : "não abriu."}`); if (!(e instanceof ErroDeArquivo)) console.error(e); }
+  }
+  calar();
+  if (recusados.length) avisar(recusados.join(" "), { tempo: 10000 });
+  if (!novos.length) return;
+  tela.doc = novos[0]; tela.sel = null; tela.filtro = "todos"; atualizar(); mostrarDoc();
+  if (!temIA()) avisar("A leitura pelo Claude não funciona nesta visualização. Abra a página no claude.ai.", { tempo: 9000 });
+  novos.forEach(ler);
+}
+function remover(id) {
+  parar(id); erros.delete(id);
+  const nome = docPor(id).nome, qtd = E.lancs.filter(l => l.doc === id).length;
+  mudar(() => { E.docs = E.docs.filter(d => d.id !== id); E.lancs = E.lancs.filter(l => l.doc !== id); });
+  mostrarDoc(); avisar(`${nome} removido${qtd ? `, com ${plural(qtd, "lançamento", "lançamentos")}` : ""}.`, { desfazer: voltar });
+}
+function voltar() { if (desfazer()) { mostrarDoc(); avisar("Desfeito."); } }
+
+// ---------- exemplo ----------
+async function montarExemplo() {
+  const { documentos } = await (await fetch("./exemplos/leitura-preparada.json")).json(), docs = [], lancs = [];
+  documentos.forEach((d, k) => {
+    const id = "e" + k, temTexto = d.tipo === "extrato";
+    docs.push({ id, nome: d.arquivo, tipo: d.tipo, meta: d.meta, temTexto, origem: "exemplo" });
+    d.lancamentos.forEach((l, i) => lancs.push({ id: `${id}-${i}`, doc: id, linha: temTexto ? 1 : null, conferido: false, ...l }));
+  });
+  aplicarRegras(lancs, E.regras, E.plano);
+  return { docs, lancs };
+}
+async function abrirImagensDoExemplo() {
+  for (const d of E.docs.filter(ehExemplo)) {
+    if (!paginas.has(d.id)) try {
+      const r = await fetch("./exemplos/" + d.nome); if (!r.ok) throw new Error(`${d.nome}: ${r.status}`);
+      paginas.set(d.id, (await abrirArquivo(await r.blob(), d.nome)).paginas);
+    } catch (e) { console.error(e); erros.set(d.id, "Não consegui abrir este documento de exemplo."); }
+    const pgs = paginas.get(d.id); if (pgs) localizar(E.lancs.filter(l => l.doc === d.id), pgs);
+    atualizar(); if (tela.doc === d.id) mostrarDoc();
+  }
+}
+async function abrirExemplo() {
+  leituras.forEach((_, id) => parar(id));
+  const ex = await montarExemplo();
+  mudar(() => { Object.assign(E, ex); tela.doc = "e0"; tela.sel = null; });
+  await abrirImagensDoExemplo();
+}
+
+async function iniciar(salvo) {
+  if (!restaurar(salvo)) {
+    Object.assign(E, await montarExemplo()); tela.doc = "e0"; atualizar();
+    tela.sel = E.lancs.find(l => conferencia().situacao.get(l.id).pendente)?.id ?? null;
+  }
+  atualizar(); mostrarDoc();
+  if (lancPor(tela.sel) && innerWidth > 940) selecionar(tela.sel, { rolar: true });
+  await abrirImagensDoExemplo();
+}
+
+// ---------- ligações ----------
+ligarDocumento(); ligarLista(abrirExportar); ligarDialogos();
+$("enviar").onclick = () => $("arquivo").click();
+$("arquivo").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) receber(f); };
+$("desfazer").onclick = voltar; $("volta").onclick = abrirExemplo;
+$("resumo").addEventListener("click", e => { if (e.target.id === "abreDados") abrirDados(); });
+$("abas").onclick = e => { const id = e.target.closest("[data-doc]")?.dataset.doc; if (id) { tela.doc = id; if (lancPor(tela.sel)?.doc !== id) tela.sel = null; atualizar(); mostrarDoc(); } };
+$("acaoDoc").onclick = e => { const b = e.target.closest("button")?.dataset; if (!b) return; if ("ler" in b) ler(tela.doc); if ("parar" in b) parar(tela.doc); if ("tirar" in b) remover(tela.doc); };
+$("papel").addEventListener("click", e => { const b = e.target.closest("button")?.dataset; if (!b) return; if ("enviar" in b) $("arquivo").click(); if ("exemplo" in b) abrirExemplo(); });
+
+let camadas = 0; // dragenter e dragleave disparam a cada filho
+const temArquivo = e => [...(e.dataTransfer?.types || [])].includes("Files"), cobrir = v => { $("solta").hidden = !v; };
+addEventListener("dragenter", e => { if (temArquivo(e)) { camadas++; cobrir(true); } });
+addEventListener("dragleave", e => { if (temArquivo(e) && --camadas <= 0) { camadas = 0; cobrir(false); } });
+addEventListener("dragover", e => { if (temArquivo(e)) e.preventDefault(); });
+addEventListener("drop", e => { if (!temArquivo(e)) return; e.preventDefault(); camadas = 0; cobrir(false); receber([...e.dataTransfer.files]); });
+
+window.claude?.use?.("sample").then(definirIA).catch(() => {});
+window.claude?.use?.("downloads").then(definirDownloads).catch(() => {});
+const comecar = d => iniciar(d).catch(e => { console.error(e); avisar("O exemplo não carregou. Recarregue a página ou envie um documento.", { tempo: 20000 }); atualizar(); mostrarDoc(); });
+window.claude?.hot?.ready ? window.claude.hot.ready(comecar) : comecar(window.claude?.hot?.data);

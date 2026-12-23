@@ -1,0 +1,65 @@
+// O painel do documento original: abas, estado da leitura, zoom e destaque da linha de origem.
+import { $, esc, plural } from "./util.js";
+import { E, conferencia, docPor, lancPor, paginas, tela } from "./estado.js";
+import { leituras, erros, podeLer } from "./leituras.js";
+
+const ZOOMS = [1, 1.5, 2, 3];
+let zoom = innerWidth <= 560 ? 2 : 0, noPapel = null;
+
+export function desenharAbas() {
+  const { situacao } = conferencia();
+  $("abas").innerHTML = E.docs.map(d => {
+    const n = E.lancs.filter(l => l.doc === d.id && situacao.get(l.id).pendente).length, lendo = leituras.get(d.id);
+    const sinal = lendo ? `<i>${lendo.fila ? "na fila" : "lendo"}</i>` : erros.has(d.id) ? "<i>erro</i>" : n ? `<b title="${plural(n, "pendência", "pendências")}">${n}</b>` : E.lancs.some(l => l.doc === d.id) ? `<i aria-label="sem pendência">✓</i>` : "";
+    return `<button data-doc="${esc(d.id)}" aria-pressed="${d.id === tela.doc}" title="${esc(d.nome)}"><span>${esc(d.nome)}</span>${sinal}</button>`;
+  }).join("");
+
+  const d = docPor(tela.doc), acao = $("acaoDoc");
+  if (!d) { acao.innerHTML = ""; return; }
+  const lendo = leituras.get(d.id);
+  if (lendo) { acao.innerHTML = `<p id="andamento">${esc(lendo.texto)}</p><button data-parar>Parar</button>`; return; }
+  const situ = erros.get(d.id) || { exemplo: "Leitura preparada junto com o exemplo.", ia: "Lido pelo Claude." }[d.origem] || "Ainda não lido.";
+  const ler = podeLer(d.id) ? `<button data-ler class="${d.origem === "ia" && !erros.has(d.id) ? "" : "forte"}">${d.origem === "ia" ? "Ler de novo" : d.origem === "exemplo" ? "Ler ao vivo com a IA" : "Ler com a IA"}</button>` : "";
+  acao.innerHTML = `<p${erros.has(d.id) ? ' class="ruim" role="alert"' : ""}>${esc(situ)}</p>${ler}<button class="leve" data-tirar aria-label="Remover ${esc(d.nome)}">Remover</button>`;
+}
+
+export function mostrarDoc({ rolar = true } = {}) {
+  const papel = $("papel"), d = docPor(tela.doc), pgs = paginas.get(tela.doc);
+  $("lentes").hidden = !pgs;
+  if (!pgs) {
+    noPapel = null;
+    papel.innerHTML = !d ? `<div class="vazio"><h2>Nenhum documento aberto</h2><p>Arraste um PDF ou uma foto para cá.</p><div class="acoes"><button class="forte" data-enviar>Enviar PDF ou foto</button><button data-exemplo>Abrir o exemplo</button></div></div>`
+      : `<div class="vazio"><p>${d.origem === "exemplo" ? "Abrindo o documento." : "A imagem não fica guardada quando a página recarrega. Os lançamentos continuam aqui. Para ver o original, remova este arquivo e envie de novo."}</p></div>`;
+    return;
+  }
+  if (noPapel !== pgs) {
+    papel.innerHTML = pgs.map((p, i) => `<div class="pagina${p.h > p.w && !d.temTexto ? " foto" : ""}" data-p="${i + 1}" style="aspect-ratio:${p.w}/${p.h}"><img alt="Página ${i + 1} de ${esc(d.nome)}" src="${p.url}" draggable="false"></div>`).join("");
+    noPapel = pgs; papel.scrollTop = 0;
+  }
+  papel.style.setProperty("--zoom", ZOOMS[zoom]);
+  $("zoomValor").textContent = `${ZOOMS[zoom] * 100}%`; $("menos").disabled = !zoom; $("mais").disabled = zoom === ZOOMS.length - 1;
+  destacar(papel, pgs, rolar);
+}
+
+function destacar(papel, pgs, rolar) {
+  papel.querySelectorAll(".risco").forEach(r => r.remove());
+  const l = lancPor(tela.sel), pagina = l?.doc === tela.doc && papel.querySelector(`[data-p="${l.pagina}"]`);
+  if (!pagina) return;
+  const linha = pgs[l.pagina - 1]?.linhas?.[l.linha - 1];
+  if (linha) {
+    const r = document.createElement("div"); r.className = "risco";
+    r.style.cssText = `left:${linha.x - 1}%;top:${linha.y - .25}%;width:${linha.largura + 2}%;height:${linha.altura + .5}%`;
+    pagina.append(r);
+  }
+  if (!rolar) return;
+  const topo = pagina.offsetTop + (linha ? linha.y / 100 * pagina.offsetHeight - papel.clientHeight * .4 : 0);
+  // Com zoom, a coluna de valor fica à vista
+  const lado = linha ? (linha.x + linha.largura + 2) / 100 * pagina.offsetWidth - papel.clientWidth * .92 : 0;
+  papel.scrollTo({ top: topo, left: lado });
+}
+
+export function ligarDocumento() {
+  $("menos").onclick = () => { zoom = Math.max(0, zoom - 1); mostrarDoc(); };
+  $("mais").onclick = () => { zoom = Math.min(ZOOMS.length - 1, zoom + 1); mostrarDoc(); };
+  $("esconder").onclick = e => { const some = $("doc").classList.toggle("curto"); e.currentTarget.textContent = some ? "Mostrar documento" : "Esconder"; e.currentTarget.setAttribute("aria-expanded", !some); if (!some) mostrarDoc(); };
+}

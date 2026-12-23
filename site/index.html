@@ -7,138 +7,81 @@
 <meta name="claude:search" content="Ferramenta em português para escritório de contabilidade: lê extrato bancário em PDF e foto de recibo, mostra o documento ao lado dos lançamentos, sugere a conta, aponta pendências, confere o saldo e exporta planilha Excel, CSV e OFX. Abre com documentos fictícios de uma padaria. Visual preto e branco com um campo verde-menta. Também: conversor de extrato PDF para Excel, conciliação, digitação contábil.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0c0d0c);--ink:light-dark(#0b0b0b,#f1f4f2);--sub:light-dark(#565b58,#a3aaa6);--linha:light-dark(#dfe3e1,#2b2f2d);--campo:light-dark(#b8f5d0,#143524);--sel:light-dark(#e6fbee,#13251b);--marca:light-dark(#0b0b0b,#b8f5d0);--sobre:light-dark(#fff,#0b0b0b);--erro:light-dark(#b3261e,#ff9a90)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
-h1{font-size:22px;line-height:1.1;margin:0;font-weight:700}
-h2{font-size:19px;line-height:1.2;margin:0 0 4px}
-p{margin:0}
-.sub{color:var(--sub);font-size:14px}
-button,select,input,textarea{font:inherit;color:inherit}
-button,.btn{min-height:44px;padding:0 16px;border:1.5px solid var(--ink);border-radius:8px;background:var(--bg);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
-button:hover,.btn:hover{background:var(--sel)}
-.forte{background:var(--marca);color:var(--sobre);border-color:var(--marca)}
-.forte:hover{background:var(--marca);opacity:.85}
-.leve{border-color:transparent;padding:0 10px;background:none}
-button:disabled{opacity:.4;cursor:default}
-:focus-visible{outline:3px solid light-dark(#0a7a45,#7be3a8);outline-offset:2px}
-input,select,textarea{width:100%;min-height:44px;border:1.5px solid var(--linha);border-radius:8px;background:var(--bg);padding:8px 10px;font-size:16px}
-label{display:block;font-size:13px;font-weight:600}
-label.btn{font-size:15px}label>input,label>select{margin-top:4px;font-weight:400}
-
-header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:12px 20px;border-bottom:1.5px solid var(--ink)}
-header .dir{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-.app{display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr);height:calc(100% - 69px)}
-.doc{background:var(--campo);display:flex;flex-direction:column;overflow:hidden}
-.abas{display:flex;gap:6px;overflow-x:auto;padding:12px 16px 0;flex:none}
-.abas button{flex:none;min-height:44px;font-size:14px;font-weight:500;border-color:transparent;background:color-mix(in srgb,var(--bg) 45%,transparent);max-width:230px}
-.abas button span{overflow:hidden;text-overflow:ellipsis}
-.abas [aria-pressed=true]{background:var(--bg);border-color:var(--ink);font-weight:600}
-.dacao{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:8px 16px;flex:none;font-size:14px}
-.dacao>p{flex:1 1 200px}
-.papel{flex:1;overflow:auto;padding:4px 16px 24px;scroll-behavior:smooth}
-.pag{position:relative;margin:0 auto 14px;box-shadow:0 2px 14px #0004;background:#fff}
-.pag img{display:block;width:100%;height:auto}
-.risco{position:absolute;background:#ffd84d;mix-blend-mode:multiply;border-radius:3px;pointer-events:none}
-.vazio{margin:60px auto;max-width:300px;text-align:center}
-.solta{outline:4px dashed var(--ink);outline-offset:-12px}
-
-.lista{display:flex;flex-direction:column;overflow:hidden}
-.saldo{padding:16px 20px 12px;border-bottom:1.5px solid var(--linha);flex:none}
-.conta{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:10px}
-.conta div{display:grid}
-.conta small{font-size:13px;color:var(--sub)}
-.conta .num{font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
-.ruim{color:var(--erro)}
-.barra{display:flex;flex-wrap:wrap;gap:8px;padding:10px 20px;border-bottom:1.5px solid var(--linha);flex:none;align-items:center}
-.barra input{flex:1 1 130px;width:auto}
-.seg{display:flex;border:1.5px solid var(--ink);border-radius:8px;overflow:hidden}
-.seg button{border:0;border-radius:0;padding:0 12px;min-height:41px}
-.seg [aria-pressed=true]{background:var(--marca);color:var(--sobre)}
-.rol{flex:1;overflow:auto}
-table{width:100%;border-collapse:collapse}
-th{position:sticky;top:0;background:var(--bg);text-align:left;font-size:13px;color:var(--sub);font-weight:500;padding:8px 6px;border-bottom:1.5px solid var(--linha);z-index:1}
-td{padding:9px 6px;border-bottom:1px solid var(--linha);vertical-align:top}
-th:first-child,td:first-child{padding-left:20px;width:62px}th:last-child,td:last-child{padding-right:20px}
-.v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-tr.l{cursor:pointer}tr.l:hover{background:var(--sel)}
-tr.on,tr.ed{background:var(--sel)}tr.on td{border-bottom-color:transparent}
-td .abre{all:unset;cursor:pointer;display:block}td .abre:focus-visible{outline:3px solid light-dark(#0a7a45,#7be3a8);outline-offset:3px}
-.ent{font-weight:600}
-.tag{display:inline-block;font-size:13px;line-height:1.35;margin-top:3px}
-.pend{background:var(--marca);color:var(--sobre);border-radius:5px;padding:1px 7px;font-weight:500}
-.ed td{padding:4px 20px 18px}
-.ed ul{margin:0 0 12px;padding-left:18px}
-.form{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
-.form>*{grid-column:span 2}.form .w3{grid-column:span 3}.form .w6{grid-column:span 6}
-.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.nada{padding:40px 20px;text-align:center;color:var(--sub)}
-.aviso{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--marca);color:var(--sobre);border-radius:10px;padding:8px 8px 8px 18px;display:flex;align-items:center;gap:12px;z-index:9;max-width:calc(100vw - 32px);box-shadow:0 6px 24px #0005;min-height:52px}
-.aviso button{background:none;border-color:currentColor;min-height:40px}
-.aviso span{padding-right:10px}
-dialog{border:1.5px solid var(--ink);border-radius:14px;background:var(--bg);color:var(--ink);width:min(600px,calc(100vw - 32px));padding:22px;max-height:calc(100dvh - 40px)}
-dialog::backdrop{background:#0008}
-.op{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:14px 0;border-top:1px solid var(--linha)}
-.op p{font-size:14px;color:var(--sub)}
-.alerta{background:var(--campo);border-radius:8px;padding:10px 14px;margin:12px 0;font-size:14px}
-textarea{min-height:240px;font:14px/1.5 ui-monospace,monospace;margin:12px 0}
-@media(max-width:940px){html,body,.app{height:auto}.app{display:block}.doc{height:44vh;min-height:300px;position:sticky;top:0;z-index:3;border-bottom:1.5px solid var(--ink)}.lista,.rol{overflow:visible}th{position:static}html{scroll-padding-top:46vh}}
-@media(max-width:560px){header,.barra,.saldo{padding-inline:16px}.form>*,.form .w3{grid-column:span 6}.form .meio{grid-column:span 3}td .conta-c{display:block}.col-c{display:none}td:first-child,th:first-child{padding-left:16px;width:52px}th:last-child,td:last-child{padding-right:16px}.ed td{padding-inline:16px}.doc{height:38vh;min-height:250px}.op{grid-template-columns:minmax(0,1fr)}.op button{width:100%}header .dir{margin-left:0}}
-@media(min-width:561px){td .conta-c{display:none}}
-@media(prefers-reduced-motion:reduce){.papel{scroll-behavior:auto}}
-</style>
+<link rel="stylesheet" href="./estilo.css">
 </head>
 <body>
 <header>
-  <div><h1>Extrato conferido</h1><p class="sub" id="cliente">Padaria Trigo Bom, novembro de 2026. Documentos fictícios.</p></div>
-  <div class="dir">
+  <div class="marca"><h1>Extrato conferido</h1><p class="sub" id="cliente">Exemplo fictício, com leitura preparada</p></div>
+  <nav aria-label="Ações">
+    <button class="leve" id="volta" hidden>Abrir o exemplo</button>
     <button class="leve" id="abrePlano">Plano de contas</button>
-    <label class="btn" for="arquivo" id="rotArquivo">Enviar PDF ou foto</label>
-    <input type="file" id="arquivo" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden>
+    <button id="enviar">Enviar arquivo</button>
     <button class="forte" id="abreExportar">Exportar</button>
-  </div>
+  </nav>
+  <input type="file" id="arquivo" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden aria-label="Enviar PDF ou foto">
 </header>
-<main class="app">
+<main>
   <section class="doc" id="doc" aria-label="Documento original">
     <div class="abas" id="abas"></div>
-    <div class="dacao" id="dacao"></div>
-    <div class="papel" id="papel" tabindex="0"><p class="vazio">Abrindo os documentos de exemplo.</p></div>
+    <div class="acaoDoc" id="acaoDoc"></div>
+    <div class="quadro">
+      <div class="papel" id="papel" tabindex="0" role="region" aria-label="Páginas do documento"><div class="vazio"><p>Abrindo o exemplo.</p></div></div>
+      <div class="lentes" id="lentes" hidden><button id="menos" aria-label="Diminuir o documento">−</button><span id="zoomValor">100%</span><button id="mais" aria-label="Ampliar o documento">+</button></div>
+    </div>
+    <button class="esconder" id="esconder" aria-expanded="true" aria-controls="papel">Esconder</button>
   </section>
   <section class="lista" aria-label="Lançamentos">
-    <div class="saldo" id="saldo" aria-live="polite"></div>
-    <div class="barra">
-      <div class="seg" id="filtro"></div>
-      <input id="busca" type="search" placeholder="Buscar" aria-label="Buscar lançamento">
-      <button class="leve" id="desfazer">Desfazer</button>
+    <div class="resumo" id="resumo"></div>
+    <div class="barra" id="barra">
+      <div class="seg" id="filtro" role="group" aria-label="Filtrar"></div>
+      <input id="busca" type="search" placeholder="Buscar" aria-label="Buscar por histórico, conta, valor ou data">
+      <button class="leve" id="desfazer" disabled>Desfazer</button>
       <button id="proxima">Próxima pendência</button>
     </div>
     <div class="rol" id="rol"></div>
+    <p class="teclas" id="teclas"><kbd>↑</kbd><kbd>↓</kbd> navegar <kbd>C</kbd> está certo <kbd>P</kbd> próxima pendência <kbd>Ctrl</kbd><kbd>Z</kbd> desfazer</p>
   </section>
 </main>
-<div class="aviso" id="aviso" role="status" hidden><span></span><button hidden>Desfazer</button></div>
+<div class="solta" id="solta" hidden><p>Solte o PDF ou a foto aqui</p></div>
+<div class="aviso" id="aviso" role="status" hidden><span></span><button>Desfazer</button></div>
 
-<dialog id="dExportar" aria-labelledby="tExp">
-  <h2 id="tExp">Exportar</h2>
-  <div id="expResumo"></div>
-  <div class="op"><h3 style="margin:0;font-size:16px">Planilha Excel</h3><button id="xlsx" class="forte" style="grid-row:span 2">Baixar .xlsx</button><p>Lançamentos com débito e crédito, resumo por conta e conferência do saldo.</p></div>
-  <div class="op"><h3 style="margin:0;font-size:16px">CSV de lançamentos</h3><button id="csv" style="grid-row:span 2">Baixar .csv</button><p>Data, conta débito, conta crédito, valor e histórico, separados por ponto e vírgula.</p></div>
-  <div class="op"><h3 style="margin:0;font-size:16px">Pacote com OFX</h3><button id="zip" style="grid-row:span 2">Baixar .zip</button><p>Um OFX por extrato, para importar no sistema contábil, junto com a planilha e o CSV. O OFX não leva a conta escolhida nem os recibos.</p></div>
-  <p class="sub" id="expErro" role="alert"></p>
-  <div class="acoes"><button data-fecha>Fechar</button></div>
+<dialog id="dExportar" aria-labelledby="tExportar">
+  <h2 id="tExportar">Exportar</h2>
+  <p class="sub">Nome do arquivo: <span id="nomeArquivo"></span></p>
+  <ul class="alertas" id="alertas"></ul>
+  <p class="certo" id="tudoCerto">Tudo conferido e o saldo fecha.</p>
+  <div class="opcao"><div><h3>Planilha Excel</h3><p>Lançamentos com débito e crédito, resumo por conta e conferência do saldo.</p></div><button id="xlsx" class="forte">Baixar .xlsx</button></div>
+  <div class="opcao"><div><h3>CSV de lançamentos</h3><p>Data, débito, crédito, valor e histórico, separados por ponto e vírgula.</p></div><button id="csv">Baixar .csv</button></div>
+  <div class="opcao"><div><h3>Pacote com OFX</h3><p>Um OFX por extrato, com a planilha e o CSV juntos. O OFX não leva a conta escolhida nem os recibos.</p></div><button id="zip">Baixar .zip</button></div>
+  <p class="ruim" id="erroExportar" role="alert"></p>
+  <div class="acoes"><button data-fecha>Fechar</button><button class="leve" id="copiar">Copiar tabela</button></div>
 </dialog>
 
-<dialog id="dPlano" aria-labelledby="tPla">
-  <h2 id="tPla">Plano de contas</h2>
-  <p class="sub">Uma conta por linha, no formato código;nome. Cole aqui o plano do escritório. Fica salvo só neste navegador.</p>
+<dialog id="dPlano" aria-labelledby="tPlano">
+  <h2 id="tPlano">Plano de contas</h2>
+  <p class="sub">Cole o plano do escritório, uma conta por linha, no formato código;nome. Fica salvo só neste navegador.</p>
   <textarea id="plano" spellcheck="false" aria-label="Plano de contas"></textarea>
-  <p class="sub" id="regras"></p>
-  <div class="acoes"><button class="forte" id="salvaPlano">Salvar plano</button><button id="planoPadrao">Voltar ao exemplo</button><button class="leve" id="esquece">Esquecer categorias aprendidas</button><button class="leve" data-fecha>Fechar</button></div>
+  <p class="sub" id="planoQtd"></p>
+  <h3>Contrapartida dos lançamentos</h3>
+  <div class="dupla" id="contrapartidas"></div>
+  <details><summary id="regrasTitulo"></summary><p class="sub">Quando você troca a conta de um lançamento, a escolha vale para os próximos da mesma pessoa ou empresa.</p><ul class="regras" id="regras"></ul></details>
+  <p class="ruim" id="erroPlano" role="alert"></p>
+  <div class="acoes"><button class="forte" id="salvaPlano">Salvar</button><button data-fecha>Cancelar</button><button class="leve" id="planoPadrao">Usar o plano de exemplo</button></div>
 </dialog>
-<script type="module" src="./app.js"></script>
+
+<dialog id="dDados" aria-labelledby="tituloDados">
+  <h2 id="tituloDados"></h2>
+  <p class="sub">Corrija aqui o que a leitura errou no cabeçalho. O saldo é conferido de novo.</p>
+  <div class="dupla"><div><label for="d-tipo">Tipo</label><select id="d-tipo"><option value="extrato">Extrato bancário</option><option value="recibo">Recibo ou comprovante</option></select></div><div><label for="d-titular">Empresa</label><input id="d-titular"></div></div>
+  <div class="dupla" id="soExtrato">
+    <div><label for="d-ini">Saldo inicial</label><input id="d-ini" inputmode="text" placeholder="1.234,56 ou -1.234,56"></div><div><label for="d-fim">Saldo final</label><input id="d-fim" inputmode="text" placeholder="1.234,56 ou -1.234,56"></div>
+    <div><label for="d-de">Período, de</label><input id="d-de" inputmode="numeric" placeholder="dd/mm/aaaa"></div><div><label for="d-ate">Até</label><input id="d-ate" inputmode="numeric" placeholder="dd/mm/aaaa"></div>
+    <div><label for="d-agencia">Agência</label><input id="d-agencia"></div><div><label for="d-conta">Conta corrente</label><input id="d-conta"></div>
+    <div class="cheio" id="d-contabil"></div>
+  </div>
+  <p class="ruim" id="erroDados" role="alert"></p>
+  <div class="acoes"><button class="forte" id="salvaDados">Salvar</button><button data-fecha>Cancelar</button></div>
+</dialog>
+<script type="module" src="./tela/app.js"></script>
 </body>
 </html>
