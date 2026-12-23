@@ -120,7 +120,7 @@ const cenarios = {
   async "leitura ao vivo pega o erro da IA"() {
     const p = await abrir(); p.errosEsperados = true; await p.click("[data-ler]"); await lido(p);
     assert.match(await titulo(p), /não fecha.*9,00/); assert.equal((await p.evaluate(() => window.pedidos[0])).imagens, 2); assert.match(await p.textContent(".equacao"), /39\.091,63/);
-    await p.fill("#busca", "tarifa do pacote"); await p.click("tr.l"); assert.match(await p.textContent(".editor"), /não aparece no texto/); await foto(p, "05-ia-errou");
+    assert.match(await aberto(p), /Tarifa do pacote/, "cai na primeira pendência do documento lido"); assert.match(await p.textContent(".editor"), /não aparece no texto/); await foto(p, "05-ia-errou");
     await p.fill("#f-valor", "89,90"); await tab(p); await espera(p, "#resumo h2", "fecha com");
     await p.evaluate(() => { window.falhar = "rate_limited"; }); await p.click("[data-ler]"); await espera(p, "#acaoDoc", "Muitas leituras seguidas"); assert.match(await titulo(p), /fecha com/);
     // leitura vazia não apaga o que já havia
@@ -134,10 +134,11 @@ const cenarios = {
   },
   async "leitura pela metade avisa e não apaga a inteira"() {
     const p = await abrir(); p.errosEsperados = true; await p.evaluate(() => { window.limite = 2000; }); await p.click("[data-ler]"); await espera(p, "#acaoDoc", "Código: invalid_json"); assert.match(await titulo(p), /fecha com/); assert.equal(await p.locator("tr.l").count(), 28);
-    await p.setInputFiles("#arquivo", EXTRATO); await espera(p, "#acaoDoc", "Leitura incompleta"); const n = await p.locator("tr.l").count(); assert.ok(n > 2 && n < 26, `${n} aproveitados`); await foto(p, "17-incompleta");
+    await p.setInputFiles("#arquivo", EXTRATO); await espera(p, "#acaoDoc", "Faltam lançamentos"); const n = await p.locator("tr.l").count(); assert.ok(n > 2 && n < 26, `${n} aproveitados`); await foto(p, "17-incompleta");
     await p.click("#abreExportar"); assert.match(await p.textContent("#alertas"), /ficou incompleta/); await p.keyboard.press("Escape");
-    await p.reload(); await espera(p, "#acaoDoc", "Leitura incompleta");
-    await p.setInputFiles("#arquivo", RECIBO); await lido(p); await p.click("[data-doc] >> nth=0"); assert.match(await p.textContent("#acaoDoc"), /Leitura incompleta/);
+    await p.reload(); await espera(p, "#acaoDoc", "Faltam lançamentos");
+    await p.click("[data-completei]"); await p.click("#abreExportar"); assert.doesNotMatch(await p.textContent("#alertas"), /incompleta/); await p.keyboard.press("Escape"); await p.click("#desfazer").catch(() => {});
+    await p.setInputFiles("#arquivo", RECIBO); await lido(p); await p.click("[data-doc] >> nth=0"); assert.match(await p.textContent("#acaoDoc"), /Faltam lançamentos/);
     return p;
   },
   async "imagem recusada: PDF lê pelo texto, foto explica"() {
@@ -196,8 +197,9 @@ const cenarios = {
   },
   async "recarregar não perde o trabalho"() {
     const p = await abrir(); await p.click("#b-ok"); await p.reload(); await pronto(p); assert.equal(await pend(p), 7);
-    await p.setInputFiles("#arquivo", EXTRATO); await lido(p); await p.reload(); await espera(p, "#papel", "não fica guardada"); assert.equal(await p.locator("tr.l").count(), 26);
-    const antes = await pend(p); await p.click("tr.l >> nth=0"); await p.fill("#f-valor", "10,00"); await tab(p); await espera(p, "tr.aberto", "10,00");
+    await p.setInputFiles("#arquivo", EXTRATO); await lido(p); await p.reload(); await p.waitForSelector(".pagina img"); assert.equal(await p.locator("tr.l").count(), 26);
+    await p.waitForSelector(".pagina img"); assert.match(await p.locator(".pagina img").first().getAttribute("alt"), /extrato-novembro/); if (await p.locator("tr.aberto").count()) await p.keyboard.press("Escape");
+    const antes = await pend(p); await p.click("#a-" + await p.locator("tr.l").first().getAttribute("data-id")); await p.fill("#f-valor", "10,00"); await tab(p); await espera(p, "tr.aberto", "10,00");
     assert.ok(await pend(p) <= antes + 2, "editar um valor sem a imagem não pode acusar todos");
     return p;
   },
@@ -236,7 +238,7 @@ const cenarios = {
       await p.click("text=Assinatura do sistema de PDV >> nth=0"); assert.match(await p.textContent(".editor"), /cobrança em dobro/);
       await p.click("[data-doc] >> text=cupom-ferragens.jpg"); assert.match(await titulo(p), /já está no extrato/);
       await p.click("text=Pix Marcos A Ribeiro"); await p.click("#f-conta"); await p.keyboard.type("serv"); await p.keyboard.press("Enter"); assert.match(await aviso(p), /próximas leituras/);
-      await p.click("header >> text=Exportar"); await p.click("text=Baixar .xlsx"); await p.waitForSelector("#dExportar", { state: "hidden" });
+      await p.click("text=Por conta"); assert.match(await p.textContent("tfoot"), /39\.091,63/); await p.click("header >> text=Exportar"); await p.click("text=Baixar .xlsx"); await p.waitForSelector("#dExportar", { state: "hidden" });
       if (vez === 1) await foto(p, "16-demonstracao");
       await p.click("text=Recomeçar exemplo"); await espera(p, "#aviso", "Exemplo do começo"); assert.match(await p.textContent("#r-e0-12"), /Retirada de sócios/); assert.equal(await p.evaluate(() => localStorage.getItem("ec.regras")), "{}");
     }
@@ -247,6 +249,48 @@ const cenarios = {
     const p = await antes.context().newPage(); p.erros = []; p.on("pageerror", e => p.erros.push(e.message)); await p.goto(base); await pronto(p); // outra aba: lembra as regras, não os lançamentos
     assert.match(await p.textContent("#r-e0-12"), /Serviços de terceiros/); await p.click("text=Recomeçar exemplo"); await espera(p, "#aviso", "Exemplo do começo"); assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem("ec.regras"))), { "D|fornecedor real": "4.2.09" });
     await p.click("#aviso >> text=Desfazer"); assert.match(await p.textContent("#r-e0-12"), /Serviços de terceiros/);
+    return p;
+  },
+  async "sem lugar para guardar a imagem, os lançamentos continuam"() {
+    const p = await abrir(); await p.addInitScript(() => { Object.defineProperty(window, "indexedDB", { get() { throw new DOMException("negado", "SecurityError"); } }); });
+    await p.reload(); await pronto(p); await p.setInputFiles("#arquivo", EXTRATO); await lido(p); await p.reload(); await espera(p, "#papel", "não ficou guardada"); assert.equal(await p.locator("tr.l").count(), 26);
+    // sem a imagem, editar um valor não pode acusar todos os outros
+    if (await p.locator("tr.aberto").count()) await p.click("tr.aberto .abre");
+    const antes = await pend(p); await p.click("tr.l .abre >> nth=0"); await p.fill("#f-valor", "10,00"); await tab(p); await espera(p, "tr.aberto", "10,00"); assert.ok(await pend(p) <= antes + 2);
+    return p;
+  },
+  async "imagem guardada fica cifrada e só a própria aba abre"() {
+    const p = await abrir(); await p.setInputFiles("#arquivo", RECIBO); await lido(p);
+    await p.waitForFunction(async () => (await indexedDB.databases()).length); await p.waitForTimeout(300);
+    const [qtd, jpeg] = await p.evaluate(() => new Promise(ok => { const r = indexedDB.open("extrato-conferido"); r.onsuccess = () => { const g = r.result.transaction("paginas").objectStore("paginas").getAll(); g.onsuccess = () => { const b = new Uint8Array(g.result[0].partes[0].imagem.dados); ok([g.result.length, b[0] === 0xff && b[1] === 0xd8]); }; }; }));
+    assert.equal(qtd, 1); assert.equal(jpeg, false, "imagem legível no disco");
+// outra aba com os mesmos lançamentos, mas sem a chave
+    const sessao = await p.evaluate(() => sessionStorage.getItem("ec.sessao")), q = await p.context().newPage(); await q.goto(base); await pronto(q);
+    await q.evaluate(x => { sessionStorage.setItem("ec.sessao", x); }, sessao); await q.reload(); await espera(q, "#papel", "não ficou guardada");
+    return p;
+  },
+  async "girar a foto muda a tela e o que a IA recebe"() {
+    const p = await abrir(); assert.equal(await p.isVisible("#girar"), false); await p.click('[data-doc="e2"]'); const forma = () => p.evaluate(() => { const i = document.querySelector(".pagina img"); return i.naturalWidth > i.naturalHeight; });
+    assert.equal(await forma(), true); await p.click("#girar"); await p.waitForFunction(() => { const i = document.querySelector(".pagina img"); return i.complete && i.naturalWidth && i.naturalWidth < i.naturalHeight; }); await foto(p, "20-girada");
+    await p.waitForTimeout(300); await p.reload(); await pronto(p); await p.click('[data-doc="e2"]'); await p.waitForFunction(() => { const i = document.querySelector(".pagina img"); return i?.complete && i.naturalWidth && i.naturalWidth < i.naturalHeight; });
+    await p.click("[data-ler]"); await lido(p); return p;
+  },
+  async "colar um print abre como documento"() {
+    const p = await abrir(), b64 = fs.readFileSync(RECIBO).toString("base64");
+    await p.evaluate(async b => { const f = new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], "image.jpg", { type: "image/jpeg" }), dt = new DataTransfer(); dt.items.add(f); document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); }, b64);
+    await lido(p); assert.match(await p.textContent("#abas"), /imagem colada/); return p;
+  },
+  async "visão por conta bate com a planilha e filtra a lista"() {
+    const p = await abrir(); await p.click("#filtro-contas"); await foto(p, "21-por-conta");
+    assert.match(await p.textContent("tfoot"), /39\.091,63.*32\.460,91/); assert.equal(await p.locator("#g-e0").count(), 0);
+    await p.click("tr.l >> text=Manutenção e reparos"); assert.equal(await p.locator("tr.l").count(), 2, "cupom casado não conta de novo"); assert.match(await p.textContent("#tiraConta"), /Manutenção/); await foto(p, "22-conta-filtrada");
+    await p.click("#tiraConta"); assert.equal(await p.locator("tr.l").count(), 28);
+    await p.click("#filtro-contas"); await p.keyboard.press("ArrowDown"); await p.click("#proxima"); assert.match(await aberto(p), /CP Com/);
+    return p;
+  },
+  async "lista separa os documentos"() {
+    const p = await abrir(); assert.equal(await p.locator("tr.grupo").count(), 3); await p.click('[data-doc="e2"]'); await p.waitForTimeout(100);
+    const [grupo, rol] = await p.evaluate(() => [document.querySelector("#g-e2").getBoundingClientRect(), document.querySelector("#rol").getBoundingClientRect()].map(r => [r.top, r.bottom])); assert.ok(grupo[0] >= rol[0] && grupo[1] <= rol[1], "título do documento à vista");
     return p;
   },
   async "sem documentos"() {
@@ -270,7 +314,8 @@ for (const [nome, opcoes] of Object.entries(larguras)) cenarios["largura " + nom
   const p = await abrir(opcoes); await foto(p, nome);
   const cabe = async () => { const [a, b] = await p.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert.ok(a <= b, `rola de lado: ${a} em ${b}`);
     const cortados = await p.evaluate(() => [...document.querySelectorAll("button")].filter(e => e.offsetParent && !e.closest(".abas") && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)); assert.deepEqual(cortados, [], "botão com texto cortado"); };
-  await cabe(); await p.click("#proxima"); await cabe(); await foto(p, nome + "-aberto");
+  await cabe(); if (!(opcoes.largura < 560)) assert.ok(await p.evaluate(() => Math.abs(document.querySelector("#proxima").getBoundingClientRect().top - document.querySelector("#busca").getBoundingClientRect().top) < 8), "barra em duas linhas");
+  await p.click("#filtro-contas"); await cabe(); await foto(p, nome + "-contas"); await p.click("#proxima"); await cabe(); await foto(p, nome + "-aberto");
   if (opcoes.largura) {
     const [linha, doc] = await p.evaluate(() => [document.querySelector("tr.aberto").getBoundingClientRect().top, document.querySelector("#doc").getBoundingClientRect().bottom]);
     assert.ok(linha >= doc - 1, `linha escondida atrás do documento: ${linha} < ${doc}`);
@@ -281,7 +326,7 @@ for (const [nome, opcoes] of Object.entries(larguras)) cenarios["largura " + nom
 
 const fila = Object.entries(cenarios).filter(([n]) => !process.env.SO || n.includes(process.env.SO));
 let falhas = 0;
-await Promise.all(Array.from({ length: 4 }, async () => { // quatro por vez, para não sufocar a máquina
+await Promise.all(Array.from({ length: 5 }, async () => { // cinco por vez, para não sufocar a máquina
   for (let c; (c = fila.shift());) {
     const [nome, rodar] = c; let limite;
     try {

@@ -1,6 +1,7 @@
 // O painel do documento original: abas, estado da leitura, zoom e destaque da linha de origem.
-import { $, esc, plural } from "./util.js";
-import { E, conferencia, docPor, lancPor, paginas, tela } from "./estado.js";
+import { $, avisar, esc, plural } from "./util.js";
+import { E, conferencia, docPor, faltaLer, lancPor, paginas, tela } from "./estado.js";
+import { girar, guardarPaginas } from "../leitura/imagens.js";
 import { leituras, erros, podeLer, semIA } from "./leituras.js";
 
 const ZOOMS = [1, 1.5, 2, 3];
@@ -18,19 +19,19 @@ export function desenharAbas() {
   if (!d) { acao.innerHTML = ""; return; }
   const lendo = leituras.get(d.id);
   if (lendo) { acao.innerHTML = `<p id="andamento">${esc(lendo.texto)}</p><button data-parar>Parar</button>`; return; }
-  const erro = erros.get(d.id) || (d.incompleta ? { texto: "Leitura incompleta: confira o que falta no fim." } : null);
+  const erro = erros.get(d.id) || (faltaLer(d) ? { texto: `Faltam lançamentos. ${d.incompleta.texto}`, detalhe: d.incompleta.detalhe } : null);
   const situ = erro?.texto || (semIA() && d.origem !== "ia" ? "A leitura ao vivo não funciona nesta visualização. Abra no claude.ai pelo navegador." : "") || { exemplo: "Leitura preparada junto com o exemplo.", ia: "Lido pelo Claude." }[d.origem] || "Ainda não lido.";
   const ler = podeLer(d.id) ? `<button data-ler class="${d.origem === "ia" && !erros.has(d.id) ? "" : "forte"}">${d.origem === "ia" ? "Ler de novo" : d.origem === "exemplo" ? "Ler ao vivo com a IA" : "Ler com a IA"}</button>` : "";
-  acao.innerHTML = `<p${erro ? ' class="ruim" role="alert"' : ""}>${esc(situ)}${erro?.detalhe ? ` <small>Código: ${esc(erro.detalhe)}</small>` : ""}</p>${ler}<button class="leve" data-tirar aria-label="Remover ${esc(d.nome)}">Remover</button>`;
+  acao.innerHTML = `<p${erro ? ' class="ruim" role="alert"' : ""}>${esc(situ)}${erro?.detalhe ? ` <small>Código: ${esc(erro.detalhe)}</small>` : ""}</p>${ler}${faltaLer(d) ? "<button data-completei>Já completei</button>" : ""}<button class="leve" data-tirar aria-label="Remover ${esc(d.nome)}">Remover</button>`;
 }
 
 export function mostrarDoc({ rolar = true } = {}) {
   const papel = $("papel"), d = docPor(tela.doc), pgs = paginas.get(tela.doc);
-  $("lentes").hidden = !pgs;
+  $("lentes").hidden = !pgs; $("girar").hidden = !pgs || pgs.some(p => p.linhas.length); // com texto extraído, a página já está em pé
   if (!pgs) {
     noPapel = null;
-    papel.innerHTML = !d ? `<div class="vazio"><h2>Nenhum documento aberto</h2><p>Arraste um PDF ou uma foto para cá.</p><div class="acoes"><button class="forte" data-enviar>Enviar PDF ou foto</button><button data-exemplo>Abrir o exemplo</button></div></div>`
-      : `<div class="vazio"><p>${d.origem === "exemplo" ? "Abrindo o documento." : "A imagem não fica guardada quando a página recarrega. Os lançamentos continuam aqui. Para ver o original, remova este arquivo e envie de novo."}</p></div>`;
+    papel.innerHTML = !d ? `<div class="vazio"><h2>Nenhum documento aberto</h2><p>Arraste, cole ou escolha um PDF ou uma foto.</p><div class="acoes"><button class="forte" data-enviar>Enviar PDF ou foto</button><button data-exemplo>Abrir o exemplo</button></div></div>`
+      : `<div class="vazio"><p>${d.origem === "exemplo" ? "Abrindo o documento." : "A imagem não ficou guardada neste navegador. Os lançamentos continuam aqui. Para ver o original, remova este arquivo e envie de novo."}</p></div>`;
     return;
   }
   if (noPapel !== pgs) {
@@ -59,7 +60,18 @@ function destacar(papel, pgs, rolar) {
   papel.scrollTo({ top: topo, left: lado });
 }
 
+async function girarDocumento() {
+  const id = tela.doc, b = $("girar"); b.disabled = true;
+  try {
+    const giradas = []; for (const p of paginas.get(id)) giradas.push(await girar(p));
+    paginas.get(id).forEach(p => URL.revokeObjectURL(p.url)); paginas.set(id, Object.assign(giradas, { giradas: true }));
+    guardarPaginas(id, giradas); mostrarDoc();
+  } catch (e) { console.error(e); avisar("Não consegui girar esta imagem."); }
+  b.disabled = false;
+}
+
 export function ligarDocumento() {
+  $("girar").onclick = girarDocumento;
   $("menos").onclick = () => { zoom = Math.max(0, zoom - 1); mostrarDoc(); };
   $("mais").onclick = () => { zoom = Math.min(ZOOMS.length - 1, zoom + 1); mostrarDoc(); };
   $("esconder").onclick = e => { const some = $("doc").classList.toggle("curto"); e.currentTarget.textContent = some ? "Mostrar documento" : "Esconder"; e.currentTarget.setAttribute("aria-expanded", !some); if (!some) mostrarDoc(); };

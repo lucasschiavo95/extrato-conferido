@@ -1,8 +1,9 @@
 // A lista de lançamentos: resumo do saldo, filtro, linhas, edição e navegação pelas pendências.
 import { $, avisar, esc, plural } from "./util.js";
-import { E, conferencia, contaPor, desfazer, docPor, lancPor, mudar, novoId, paginas, atualizar, tela } from "./estado.js";
+import { E, conferencia, contaPor, desfazer, docPor, faltaLer, lancPor, mudar, novoId, paginas, atualizar, tela } from "./estado.js";
 import { mostrarDoc } from "./documento.js";
 import { leituras } from "./leituras.js";
+import { htmlContas } from "./contas.js";
 import { htmlSeletor, ligarSeletor } from "./seletor.js";
 import { dataBR, formatar, lerData, lerValor, semAcento } from "../regras/valores.js";
 import { chaveRegra } from "../regras/plano.js";
@@ -16,6 +17,7 @@ export function desenharResumo() {
   let titulo = "", texto = "", tom = "", numeros = "";
 
   if (leituras.has(d.id)) { titulo = "Lendo o documento"; texto = meus.length ? "Os lançamentos abaixo serão trocados pela nova leitura." : "Os lançamentos aparecem aqui quando a leitura terminar."; }
+  else if (faltaLer(d)) { titulo = "Leitura incompleta"; tom = "ruim"; texto = "Compare com o documento e acrescente o que falta, ou leia de novo."; }
   else if (!meus.length) { titulo = "Nenhum lançamento lido"; texto = "Use Ler com a IA, no painel do documento."; }
   else if (!s) {
     const par = meus.find(l => pares.has(l.id));
@@ -37,9 +39,10 @@ export function desenharResumo() {
 
 // ---------- linhas ----------
 function visiveis() {
-  const { situacao } = conferencia(), termo = semAcento(tela.busca).toLowerCase().trim();
+  const { situacao, pares } = conferencia(), termo = semAcento(tela.busca).toLowerCase().trim();
   return E.lancs.filter(l => {
     if (tela.filtro === "pend" && !situacao.get(l.id).pendente && l.id !== tela.sel) return false;
+    if (tela.conta !== null && (l.conta !== tela.conta || pares.has(l.id))) return false;
     if (!termo) return true;
     return semAcento([l.historico, l.contraparte, l.conta, contaPor(l.conta)?.nome, formatar(l.valor), dataBR(l.data), docPor(l.doc).nome].join(" ")).toLowerCase().includes(termo);
   });
@@ -67,6 +70,17 @@ function editor(l) {
     <div class="acoes"><button class="forte" id="b-ok">${l.conferido ? "Próxima pendência" : "Está certo"}</button>${casado ? `<button id="b-separar">Não é a mesma compra</button>` : l.separado ? `<button id="b-juntar">Procurar no extrato de novo</button>` : ""}<button class="leve" id="b-novo">Inserir abaixo</button><button class="leve" id="b-apagar">Apagar</button></div></td></tr>`;
 }
 
+// Com mais de um documento, cada um ganha um título na lista
+function linhas(v) {
+  let atual = null;
+  const varios = E.docs.length > 1;
+  return v.map(l => {
+    if (!varios || l.doc === atual) return linha(l);
+    atual = l.doc;
+    return `<tr class="grupo" id="g-${esc(atual)}"><th colspan="4" scope="rowgroup">${esc(docPor(atual).nome)}</th></tr>${linha(l)}`;
+  }).join("");
+}
+
 // Redesenhar no meio de um clique ou de um Tab faria o clique e o foco se perderem. Enquanto isso, espera.
 let ponteiro = false, segurando = false, adiado = false, gravado = "";
 function soltar() { segurando = false; if (adiado) desenharLista(); }
@@ -75,18 +89,20 @@ export function desenharLista() {
   if (segurando) { adiado = true; return; }
   adiado = false;
   const { pendentes } = conferencia(), rol = $("rol"), v = visiveis();
-  $("filtro").innerHTML = [["todos", `Todos <b>${E.lancs.length}</b>`], ["pend", `Pendentes <b>${pendentes}</b>`]].map(([k, t]) => `<button id="filtro-${k}" data-filtro="${k}" aria-pressed="${tela.filtro === k}">${t}</button>`).join("");
+  $("filtro").innerHTML = [["todos", `Todos <b>${E.lancs.length}</b>`], ["pend", `Pendentes <b>${pendentes}</b>`], ["contas", "Por conta"]].map(([k, t]) => `<button id="filtro-${k}" data-filtro="${k}" aria-pressed="${tela.filtro === k}">${t}</button>`).join("");
+  const conta = tela.conta !== null && tela.filtro !== "contas"; $("tiraConta").hidden = !conta;
+  if (conta) { const nome = contaPor(tela.conta)?.nome || tela.conta || "Sem conta"; $("tiraConta").textContent = `${nome} ×`; $("tiraConta").setAttribute("aria-label", `Parar de mostrar só ${nome}`); }
   $("barra").hidden = !E.lancs.length; $("proxima").disabled = !pendentes; $("teclas").hidden = !E.lancs.length;
 
   // Guarda o que está sendo digitado: uma leitura que termina ao fundo não pode apagar
   const ativo = document.activeElement, id = ativo?.id, dentro = rol.contains(ativo) || $("filtro").contains(ativo) || !document.body.contains(ativo);
   const digitando = rol.contains(ativo) && ativo.matches("input") && ativo.value !== ativo.defaultValue && id !== gravado ? { valor: ativo.value, ini: ativo.selectionStart, fim: ativo.selectionEnd } : null;
   const topo = rol.scrollTop;
-  rol.innerHTML = v.length ? `<table><thead><tr><th>Data</th><th>Histórico</th><th class="col-c">Conta</th><th class="v">Valor</th></tr></thead><tbody>${v.map(linha).join("")}</tbody></table>`
-    : `<div class="nada">${!E.lancs.length ? "<p>Os lançamentos lidos aparecem aqui.</p>" : tela.busca ? `<p>Nada encontrado para “${esc(tela.busca)}”.</p><button data-limpar>Limpar busca</button>` : "<h2>Tudo conferido</h2><button class=\"forte\" data-exportar>Exportar</button>"}</div>`;
+  rol.innerHTML = tela.filtro === "contas" && E.lancs.length ? htmlContas() : v.length ? `<table><thead><tr><th>Data</th><th>Histórico</th><th class="col-c">Conta</th><th class="v">Valor</th></tr></thead><tbody>${linhas(v)}</tbody></table>`
+    : `<div class="nada">${!E.lancs.length ? "<p>Os lançamentos lidos aparecem aqui.</p>" : tela.busca ? `<p>Nada encontrado para “${esc(tela.busca)}”.</p><button data-limpar>Limpar busca</button>` : tela.conta !== null ? `<p>Nenhum lançamento desta conta aqui.</p><button data-limpar>Mostrar todas as contas</button>` : "<h2>Tudo conferido</h2><button class=\"forte\" data-exportar>Exportar</button>"}</div>`;
   rol.scrollTop = topo; gravado = "";
-  const l = lancPor(tela.sel), conta = $("f-conta");
-  if (l && conta) ligarSeletor(conta, E.plano, l.conta, codigo => trocarConta(l, codigo));
+  const l = lancPor(tela.sel), campo = $("f-conta");
+  if (l && campo) ligarSeletor(campo, E.plano, l.conta, codigo => trocarConta(l, codigo));
   if (dentro && id && $(id)) {
     $(id).focus({ preventScroll: true });
     if (digitando) { $(id).value = digitando.valor; try { $(id).setSelectionRange(digitando.ini, digitando.fim); } catch { /* campo sem seleção */ } }
@@ -97,12 +113,16 @@ export function desenharLista() {
 const largo = () => matchMedia("(min-width:941px)").matches;
 export function selecionar(id, { rolar = false, focar = false } = {}) {
   tela.sel = id;
-  const l = lancPor(id); if (l) tela.doc = l.doc;
+  const l = lancPor(id); if (l) { tela.doc = l.doc; if (tela.filtro === "contas") tela.filtro = "todos"; }
   atualizar(); mostrarDoc();
   if (!l) return;
   if (rolar) $("r-" + id)?.scrollIntoView({ block: largo() ? "center" : "start" });
   if (largo()) document.querySelector("tr.editor")?.scrollIntoView({ block: "nearest" }); // botões à vista
   if (focar) $("a-" + id)?.focus({ preventScroll: true });
+}
+export function primeiraPendenciaDe(doc) {
+  const l = E.lancs.find(x => x.doc === doc && conferencia().situacao.get(x.id).pendente);
+  if (l) selecionar(l.id, { rolar: true });
 }
 export function proximaPendencia(depois = tela.sel) {
   const { situacao } = conferencia(), i = E.lancs.findIndex(l => l.id === depois) + 1;
@@ -112,12 +132,22 @@ export function proximaPendencia(depois = tela.sel) {
   avisar("Tudo conferido. Pode exportar.");
 }
 function mover(passo) {
-  const v = visiveis(); if (!v.length) return;
+  const v = visiveis(); if (!v.length || tela.filtro === "contas") return;
   const i = v.findIndex(l => l.id === tela.sel);
   const alvo = v[i < 0 ? (passo > 0 ? 0 : v.length - 1) : Math.min(v.length - 1, Math.max(0, i + passo))];
   selecionar(alvo.id, { rolar: true, focar: true });
 }
-export function limparBusca(redesenhar = true) { tela.busca = $("busca").value = ""; if (redesenhar) desenharLista(); }
+export function limparBusca(redesenhar = true) { tela.busca = $("busca").value = ""; tela.conta = null; if (redesenhar) desenharLista(); }
+
+function verConta(codigo) {
+  limparBusca(false); Object.assign(tela, { conta: codigo, filtro: "todos" }); atualizar();
+  $("rol").scrollTop = 0; $("rol").querySelector(".abre")?.focus({ preventScroll: true });
+}
+// Leva a lista até o começo de um documento
+export function irParaDocumento(id) {
+  if (tela.filtro === "contas") return;
+  const alvo = $("g-" + id); if (alvo && largo()) $("rol").scrollTop += alvo.getBoundingClientRect().top - $("rol").querySelector("thead").getBoundingClientRect().bottom;
+}
 
 // ---------- edição ----------
 function aceitar() {
@@ -184,10 +214,13 @@ export function ligarLista(abrirExportar) {
     if (b?.dataset.ir) return selecionar(b.dataset.ir, { rolar: true, focar: true });
     const acao = l && { "b-ok": aceitar, "b-novo": () => inserirDepois(l), "b-apagar": () => apagar(l), "b-separar": () => { mudar(() => { l.separado = true; }); avisar("Separado. Vai para a planilha pelo caixa.", { desfazer }); }, "b-juntar": () => mudar(() => { l.separado = false; }) }[b?.id];
     if (acao) return acao();
-    const tr = e.target.closest("tr.l"); if (tr && !getSelection().toString()) selecionar(tr.dataset.id === tela.sel ? null : tr.dataset.id);
+    const tr = e.target.closest("tr.l");
+    if (tr?.dataset.conta !== undefined) return verConta(tr.dataset.conta);
+    if (tr && !getSelection().toString()) selecionar(tr.dataset.id === tela.sel ? null : tr.dataset.id);
   });
-  $("filtro").addEventListener("click", e => { const f = e.target.closest("[data-filtro]")?.dataset.filtro; if (f) { tela.filtro = f; atualizar(); } });
-  $("busca").addEventListener("input", e => { tela.busca = e.target.value; desenharLista(); });
+  $("filtro").addEventListener("click", e => { const f = e.target.closest("[data-filtro]")?.dataset.filtro; if (f) { tela.filtro = f; if (f === "contas") tela.sel = null; atualizar(); if (f === "contas") $("rol").scrollTop = 0; } });
+  $("tiraConta").onclick = () => { tela.conta = null; desenharLista(); $("busca").focus({ preventScroll: true }); };
+  $("busca").addEventListener("input", e => { tela.busca = e.target.value; if (tela.filtro === "contas") tela.filtro = "todos"; desenharLista(); });
   $("proxima").onclick = () => proximaPendencia();
 
   document.addEventListener("keydown", e => {

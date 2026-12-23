@@ -11,7 +11,7 @@ export const E = {
   contas: buscar("localStorage", "ec.contas", {}),
   regras: buscar("localStorage", "ec.regras", {}),
 };
-export const tela = { doc: null, sel: null, filtro: "todos", busca: "" };
+export const tela = { doc: null, sel: null, filtro: "todos", busca: "", conta: null }; // conta: mostra só os lançamentos dela
 export const paginas = new Map(); // imagens dos documentos: grandes demais para guardar junto
 
 export const docPor = id => E.docs.find(d => d.id === id);
@@ -23,6 +23,9 @@ export const novoId = () => "x" + (contador++).toString(36);
 
 let resultado = conferir(E);
 export const conferencia = () => resultado;
+
+// Leitura que parou no meio deixa de ser incompleta quando o saldo fecha ou quando a pessoa diz que completou
+export const faltaLer = d => (d?.incompleta && resultado.saldos.get(d.id)?.fecha !== true ? d.incompleta : null);
 
 const pilha = [], ouvintes = [];
 export const aoMudar = f => ouvintes.push(f);

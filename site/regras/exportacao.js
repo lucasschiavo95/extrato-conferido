@@ -19,6 +19,16 @@ export function partidas(estado) {
   }).sort((a, b) => (a.data || "").localeCompare(b.data || ""));
 }
 
+export function totaisPorConta(estado) {
+  const contas = new Map();
+  for (const p of partidas(estado)) {
+    const c = contas.get(p.conta) || { conta: p.conta, nome: p.contaNome, entradas: 0, saidas: 0, quantos: 0, pendentes: 0 };
+    c[p.sentido === "C" ? "entradas" : "saidas"] += p.valor || 0; c.quantos++; if (p.situacao === "Pendente") c.pendentes++;
+    contas.set(p.conta, c);
+  }
+  return [...contas.values()].sort((a, b) => a.conta.localeCompare(b.conta, "pt-BR", { numeric: true }));
+}
+
 // "Padaria Trigo Bom Ltda", novembro de 2026 -> "padaria-trigo-bom-ltda-2026-11"
 export function nomeBase({ docs }) {
   const d = docs.find(x => x.tipo === "extrato") || docs[0];

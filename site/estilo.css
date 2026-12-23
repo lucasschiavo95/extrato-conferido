@@ -67,6 +67,7 @@ main.vazia { grid-template-columns: minmax(0, 1fr) } .vazia .lista { display: no
 .lentes { position: absolute; right: 24px; bottom: 14px; display: flex; align-items: center; background: var(--fundo); border: 1.5px solid var(--tinta); border-radius: 8px }
 .lentes button { border: 0; min-width: 44px; min-height: 41px; padding: 0; font-size: 20px; background: none }
 .lentes span { min-width: 46px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums }
+.lentes .girar { padding: 0 14px; font-size: 14px; border-inline-end: 1.5px solid var(--linha); border-radius: 0 }
 .vazio { margin: 12vh auto 0; max-width: 360px; text-align: center }
 .vazio .acoes { justify-content: center }
 .esconder { display: none }
@@ -85,8 +86,8 @@ main.vazia { grid-template-columns: minmax(0, 1fr) } .vazia .lista { display: no
 .avanco div { flex: 1; height: 8px; border-radius: 4px; background: var(--linha); overflow: hidden }
 .avanco span { display: block; height: 100%; background: var(--bom); border-radius: 4px; transition: width .25s }
 .barra { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1.5px solid var(--linha) }
-.barra input { flex: 1 1 110px; width: auto }
-.barra .seg { flex: none }
+.barra input { flex: 1 1 90px; width: auto }
+.barra .seg { flex: none } .barra .seg button { padding: 0 10px }
 .rol { flex: 1; min-height: 0; overflow: auto }
 table { width: 100%; border-collapse: collapse }
 th { position: sticky; top: 0; z-index: 1; background: var(--fundo); text-align: start; font-size: 13px; font-weight: 500; color: var(--sub); padding: 8px 6px; border-bottom: 1.5px solid var(--linha) }
@@ -101,6 +102,11 @@ th:first-child, td:first-child { padding-inline-start: 20px; width: 66px } th:la
 .editor > td { padding: 4px 20px 18px } .editor td > ul { margin: 0 0 12px; padding-inline-start: 18px }
 .form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end; margin-bottom: 10px }
 .form > * { grid-column: span 2 } .form .w3 { grid-column: span 3 } .form .sub { padding-bottom: 10px }
+.grupo th { position: static; background: none; padding: 14px 20px 6px; color: var(--tinta); font-weight: 600; overflow-wrap: anywhere }
+.chip { order: 9; min-height: 38px; background: var(--campo); border-color: transparent; font-weight: 500; max-width: 240px; overflow: hidden; text-overflow: ellipsis }
+.contas .nota { display: inline; margin-inline-end: 8px } .contas .etiqueta { margin-top: 0 }
+.contas td:first-child, .contas th:first-child { width: auto } .codigo { color: var(--sub); font-variant-numeric: tabular-nums; margin-inline-end: 4px }
+tfoot td { font-weight: 600; border-top: 1.5px solid var(--tinta); border-bottom: 0 } .rodape { padding: 0 20px 20px; font-size: 14px; color: var(--sub) }
 .nada { padding: 48px 20px; text-align: center; color: var(--sub) } .nada > * + * { margin-top: 14px } .nada h2 { color: var(--tinta) }
 .teclas { flex: none; padding: 8px 20px; border-top: 1px solid var(--linha); font-size: 13px; color: var(--sub) }
 kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin-inline: 8px 2px; border: 1px solid var(--linha); border-radius: 4px; font: inherit; text-align: center } kbd + kbd { margin-inline-start: 0 } .teclas kbd:first-child { margin-inline-start: 0 }

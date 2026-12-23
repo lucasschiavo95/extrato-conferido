@@ -10,13 +10,15 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 - Compara cada valor com o texto do PDF. Valor que não está lá vira pendência.
 - Soma tudo e compara com o saldo inicial, o final e os do meio.
 - Aponta lançamento repetido, data fora do período, conta duvidosa e leitura de foto.
+- Mostra o total por conta, igual ao da planilha, antes de exportar.
+- Gira foto deitada, aceita print colado com Ctrl+V e separa a lista por documento.
 - Aponta o mesmo documento enviado duas vezes e evita lançar em dobro o comprovante que já está no extrato.
 - Aprende a conta escolhida para cada pessoa ou empresa e aceita o plano de contas do escritório.
 - Exporta Excel, CSV em partida dobrada e OFX.
 
 ## O que ficou de fora, de propósito
 
-- Login, vários clientes e histórico. Os lançamentos ficam só na aba aberta: sobrevivem a recarregar e somem ao fechar. As imagens não ficam guardadas.
+- Login, vários clientes e histórico. Os lançamentos ficam só na aba aberta: sobrevivem a recarregar e somem ao fechar. As imagens são guardadas cifradas no navegador, com a chave só na aba, e apagadas em outra visita depois de 12 horas.
 - Integração com sistema contábil. O CSV é genérico.
 - WhatsApp, cobrança de documentos e nota fiscal eletrônica.
 - Cálculo de imposto ou retenção.
@@ -44,7 +46,7 @@ A demo é para documentos fictícios. O arquivo enviado vai para o Claude pela c
 Sem etapa de build: são módulos JavaScript servidos como estão.
 
 - `site/regras/`: valores, plano de contas, conferências, resposta da IA e exportação. Não conhece tela nem IA.
-- `site/leitura/`: abre PDF e foto (`arquivo.js`) e pede a leitura ao Claude (`ia.js`).
+- `site/leitura/`: abre PDF e foto (`arquivo.js`), pede a leitura ao Claude (`ia.js`) e guarda e gira as imagens (`imagens.js`).
 - `site/tela/`: estado com desfazer, documento, lista, seletor de conta, janelas e fila de leitura. `app.js` liga tudo.
 - `site/exemplos/`: documentos fictícios, criados por `ferramentas/gerar_exemplos.py`.
 - `site/lib/`: pdf.js (Apache 2.0) e os decodificadores de PDF escaneado, com as licenças ao lado.

@@ -1,8 +1,9 @@
 // Fila de leitura: um documento por vez, com andamento, parar e erro por documento.
 import { explicar, lerComIA } from "../leitura/ia.js";
 import { aplicarRegras } from "../regras/plano.js";
-import { E, atualizar, desfazer, docPor, mudar, novoId, paginas } from "./estado.js";
+import { E, atualizar, desfazer, docPor, mudar, novoId, paginas, tela } from "./estado.js";
 import { avisar, plural } from "./util.js";
+import { primeiraPendenciaDe } from "./lista.js";
 
 export const leituras = new Map(), erros = new Map(); // por id do documento; erro é { texto, detalhe }
 let sample = null, procurou = false, corrente = Promise.resolve();
@@ -43,10 +44,12 @@ async function executar(id) {
     if (lido.falha && E.lancs.some(x => x.doc === id)) throw lido.falha; // meia leitura não apaga uma inteira
     aplicarRegras(lido.lancs, E.regras, E.plano);
     mudar(() => {
-      Object.assign(docPor(id), { tipo: lido.tipo, meta: lido.meta, origem: "ia", incompleta: !!lido.falha });
+      Object.assign(docPor(id), { tipo: lido.tipo, meta: lido.meta, origem: "ia", incompleta: lido.falha ? explicar(lido.falha) : null });
       E.lancs = E.docs.flatMap(x => (x.id === id ? lido.lancs : E.lancs.filter(y => y.doc === x.id)));
     });
-    if (lido.falha) { const { texto, detalhe } = explicar(lido.falha); erros.set(id, { texto: `Leitura incompleta: confira o que falta no fim. ${texto}`, detalhe }); console.error(lido.falha); }
+    if (lido.falha) console.error(lido.falha);
+    // Quem está esperando este documento já cai na primeira pendência; quem está mexendo em outra coisa não é interrompido
+    else if (tela.doc === id && !tela.sel && tela.filtro !== "contas" && !tela.busca && !document.activeElement?.matches("input,textarea") && !document.querySelector("dialog[open]") && innerWidth > 940) primeiraPendenciaDe(id);
     avisar(`${plural(lido.lancs.length, "lançamento lido", "lançamentos lidos")} em ${segundos()} s.`, { desfazer });
   } catch (e) {
     if (e?.code !== "cancelled") { erros.set(id, explicar(e)); console.error(e); }
