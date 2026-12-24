@@ -38,7 +38,7 @@ export function desenharResumo() {
     numeros = `<div class="equacao">${num("", "Saldo inicial", s.ini)}${num("+", "Entradas", s.entradas)}${num("−", "Saídas", s.saidas)}${num(s.fecha === false ? "≠" : "=", "Saldo final", s.fim)}</div>`;
   }
   $("resumo").innerHTML = `<div class="titulo"><h2 class="${tom}">${titulo}</h2><button class="leve" id="abreDados">${d.tipo === "extrato" ? "Dados do extrato" : "Dados do recibo"}</button></div>${texto ? `<p class="sub">${esc(texto)}</p>` : ""}${numeros}
-  ${total ? `<div class="avanco"><div aria-hidden="true"><span style="width:${conferidos / total * 100}%"></span><span class="fraco" style="width:${semAlerta / total * 100}%"></span></div><p>${[pendentes ? plural(pendentes, "pendente", "pendentes") : "Nenhuma pendência", conferidos && plural(conferidos, "conferido", "conferidos"), semAlerta && `${semAlerta} sem alerta`].filter(Boolean).join(", ")}</p></div>` : ""}`;
+  ${total ? `<div class="avanco"><div aria-hidden="true"><span style="width:${conferidos / total * 100}%"></span><span class="neutro" style="width:${semAlerta / total * 100}%"></span><span class="falta" style="width:${pendentes / total * 100}%"></span></div><p>${[pendentes ? plural(pendentes, "pendente", "pendentes") : "Nenhuma pendência", conferidos && plural(conferidos, "conferido", "conferidos"), semAlerta && `${semAlerta} sem alerta`].filter(Boolean).join(", ")}</p></div>` : ""}`;
 }
 
 // ---------- linhas ----------
@@ -58,7 +58,7 @@ function linha(l) {
   const { situacao, pares } = conferencia(), { motivos, pendente } = situacao.get(l.id), aberto = l.id === tela.sel, outras = l.divisao?.length || 0;
   const conta = pares.has(l.id) ? "Já está no extrato" : (contaPor(l.conta)?.nome || "Sem conta") + (outras ? ` e mais ${plural(outras, "conta", "contas")}` : "");
   const nesta = outras && tela.conta !== null ? `<span class="nota">${formatar(partesDe(l).filter(p => p.conta === tela.conta).reduce((t, p) => t + p.valor, 0))} nesta conta</span>` : "";
-  const sinal = pendente ? `<span class="etiqueta">${esc(motivos[0].curto)}${motivos.length > 1 ? ` e mais ${motivos.length - 1}` : ""}</span>` : l.conferido ? `<span class="nota">✓ Conferido</span>` : l.regra ? `<span class="nota">Conta aprendida</span>` : "";
+  const sinal = pendente ? `<span class="etiqueta">${esc(motivos[0].curto)}${motivos.length > 1 ? ` e mais ${motivos.length - 1}` : ""}</span>` : l.conferido ? `<span class="nota bom">✓ Conferido</span>` : l.regra ? `<span class="nota">Conta aprendida</span>` : "";
   return `<tr class="l${aberto ? " aberto" : ""}" id="r-${l.id}" data-id="${l.id}"><td>${l.data ? `${l.data.slice(8)}/${l.data.slice(5, 7)}` : "?"}</td>
     <td><button class="abre" id="a-${l.id}" aria-expanded="${aberto}">${esc(l.historico)}</button><span class="nota conta-c">${esc(conta)}</span>${nesta}${sinal}</td>
     <td class="col-c">${esc(conta)}</td><td class="v${l.sentido === "C" ? " entrada" : ""}">${l.sentido === "C" ? "+" : "−"} ${l.valor == null ? "?" : formatar(l.valor)}</td></tr>${aberto ? editor(l) : ""}`;
@@ -112,7 +112,7 @@ export function desenharLista() {
   if (segurando) { adiado = true; return; }
   adiado = false;
   const { pendentes } = conferencia(), rol = $("rol"), v = visiveis();
-  $("filtro").innerHTML = [["todos", `Todos <b>${E.lancs.length}</b>`], ["pend", `Pendentes <b>${pendentes}</b>`], ["contas", "Por conta"]].map(([k, t]) => `<button id="filtro-${k}" data-filtro="${k}" aria-pressed="${tela.filtro === k}">${t}</button>`).join("");
+  $("filtro").innerHTML = [["todos", `Todos <b>${E.lancs.length}</b>`], ["pend", `Pendentes <b${pendentes ? " class=\"falta\"" : ""}>${pendentes}</b>`], ["contas", "Por conta"]].map(([k, t]) => `<button id="filtro-${k}" data-filtro="${k}" aria-pressed="${tela.filtro === k}">${t}</button>`).join("");
   const conta = tela.conta !== null && tela.filtro !== "contas"; $("tiraConta").hidden = !conta && tela.filtro !== "livres";
   if (tela.filtro === "livres") { $("tiraConta").textContent = "Sem alerta ×"; $("tiraConta").setAttribute("aria-label", "Parar de mostrar só os sem alerta"); }
   if (conta) { const nome = contaPor(tela.conta)?.nome || tela.conta || "Sem conta"; $("tiraConta").textContent = `${nome} ×`; $("tiraConta").setAttribute("aria-label", `Parar de mostrar só ${nome}`); }

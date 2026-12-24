@@ -162,3 +162,17 @@ test("nome do arquivo sai do titular e do mês", () => { assert.equal(nomeBase(e
 
 // SAIDA=pasta npm test grava os arquivos para abrir em outros programas
 if (process.env.SAIDA) { const e = exemplo(); e.lancs[0].conta = ""; fs.writeFileSync(process.env.SAIDA + "/t.xlsx", gerarXLSX(e)); fs.writeFileSync(process.env.SAIDA + "/t.ofx", gerarOFX(e, e.docs[0])); }
+
+// Lê as cores direto da folha de estilo, no tema claro e no escuro. Mínimos da WCAG 2.2: 4,5 para texto e 3 para borda de campo, foco e seleção.
+test("contraste das cores nos dois temas", () => {
+  const css = fs.readFileSync(new URL("../site/estilo.css", import.meta.url), "utf8"), cor = {}, cheia = c => (c.length === 4 ? "#" + [...c.slice(1)].map(x => x + x).join("") : c);
+  for (const [, nome, a, b] of css.matchAll(/--(\w+): light-dark\((#\w+), (#\w+)\)/g)) cor[nome] = [cheia(a), cheia(b)];
+  const luz = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const razao = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const fundos = ["fundo", "claro", "mesa", "avisoleve", "escolha"], pares = [...fundos.map(f => ["tinta", f, 4.5]), ...["fundo", "claro", "mesa"].flatMap(f => [["sub", f, 4.5], ["marca", f, 4.5], ["erro", f, 4.5], ["bom", f, 4.5], ["borda", f, 3]]), ["marca", "avisoleve", 4.5], ["sobre", "marca", 4.5], ["noaviso", "aviso", 4.5]];
+  for (const tema of [0, 1]) {
+    for (const [a, b, minimo] of pares) { const r = razao(cor[a][tema], cor[b][tema]); assert.ok(r >= minimo, `${a} em ${b}, tema ${tema ? "escuro" : "claro"}: ${r.toFixed(2)}, mínimo ${minimo}`); }
+    for (const c of ["#ffffff", "#d3e0ee"]) assert.ok(razao(c, cor.topo[tema]) >= 4.5); assert.ok(razao("#9db8d4", cor.topo[tema]) >= 3);
+  }
+  assert.ok(razao("#14181c", "#a3ceff") >= 4.5, "texto do documento sob o destaque");
+});

@@ -27,6 +27,10 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 - WhatsApp, cobrança de documentos e nota fiscal eletrônica.
 - Cálculo de imposto ou retenção.
 
+## Cores
+
+Cada cor quer dizer uma coisa, sempre junto de um texto: azul é ação e o lançamento aberto, amarelo é o que falta olhar, verde é o que foi conferido ou fecha, vermelho é erro. O fundo é neutro. `testes/regras.test.js` confere o contraste mínimo da WCAG 2.2 nos temas claro e escuro.
+
 ## Cuidado com dados
 
 A demo é para documentos fictícios. O arquivo enviado vai para o Claude pela conta de quem está usando. Não use extrato de cliente sem autorização do escritório.

@@ -11,7 +11,7 @@ export function desenharAbas() {
   const { situacao } = conferencia();
   $("abas").innerHTML = E.docs.map(d => {
     const n = E.lancs.filter(l => l.doc === d.id && situacao.get(l.id).pendente).length, lendo = leituras.get(d.id);
-    const sinal = lendo ? `<i>${lendo.fila ? "na fila" : "lendo"}</i>` : erros.has(d.id) ? "<i>erro</i>" : n ? `<b title="${plural(n, "pendência", "pendências")}">${n}</b>` : E.lancs.some(l => l.doc === d.id) ? `<i aria-label="sem pendência">✓</i>` : "";
+    const sinal = lendo ? `<i>${lendo.fila ? "na fila" : "lendo"}</i>` : erros.has(d.id) ? `<i class="ruim">erro</i>` : n ? `<b title="${plural(n, "pendência", "pendências")}">${n}</b>` : E.lancs.some(l => l.doc === d.id) ? `<i aria-label="sem pendência">✓</i>` : "";
     return `<button data-doc="${esc(d.id)}" aria-pressed="${d.id === tela.doc}" title="${esc(d.nome)}"><span>${esc(d.nome)}</span>${sinal}</button>`;
   }).join("");
 
@@ -21,7 +21,7 @@ export function desenharAbas() {
   if (lendo) { acao.innerHTML = `<p id="andamento">${esc(lendo.texto)}</p><button data-parar>Parar</button>`; return; }
   const erro = erros.get(d.id) || (faltaLer(d) ? { texto: `Faltam lançamentos. ${d.incompleta.texto}`, detalhe: d.incompleta.detalhe } : null);
   const situ = erro?.texto || (semIA() && d.origem !== "ia" ? "A leitura ao vivo não funciona nesta visualização. Abra no claude.ai pelo navegador." : "") || { exemplo: "Leitura preparada junto com o exemplo.", ia: "Lido pelo Claude." }[d.origem] || "Ainda não lido.";
-  const ler = podeLer(d.id) ? `<button data-ler class="${d.origem === "ia" && !erros.has(d.id) ? "" : "forte"}">${d.origem === "ia" ? "Ler de novo" : d.origem === "exemplo" ? "Ler ao vivo com a IA" : "Ler com a IA"}</button>` : "";
+  const ler = podeLer(d.id) ? `<button data-ler class="${d.origem && !erros.has(d.id) ? "" : "forte"}">${d.origem === "ia" ? "Ler de novo" : d.origem === "exemplo" ? "Ler ao vivo com a IA" : "Ler com a IA"}</button>` : "";
   acao.innerHTML = `<p${erro ? ' class="ruim" role="alert"' : ""}>${esc(situ)}${erro?.detalhe ? ` <small>Código: ${esc(erro.detalhe)}</small>` : ""}</p>${ler}${faltaLer(d) ? "<button data-completei>Já completei</button>" : ""}<button class="leve" data-tirar aria-label="Remover ${esc(d.nome)}">Remover</button>`;
 }
 
