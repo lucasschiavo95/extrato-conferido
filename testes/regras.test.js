@@ -33,6 +33,8 @@ test("valores em formatos brasileiros e bagunçados", () => {
   const casos = [["1.234,56", 123456], ["R$ 187,40", 18740], ["1.234", 123400], ["12.5", 1250], ["1,234.56", 123456], ["350", 35000], ["1.234.567,89", 123456789], ["-89,90 D", 8990], [12.3, 1230], ["abc", null], ["", null], ["12,345", null]];
   for (const [texto, valor] of casos) assert.equal(lerValor(texto), valor, String(texto));
   assert.deepEqual(["1.200,00 D", "-5,00", "5,00 C", "(10,00)", "7,00-"].map(lerSaldo), [-120000, -500, 500, -1000, -700]);
+  for (const ruim of ["3%", "12abc", "31/12/2026", "abc 5", "5 a 7", "9".repeat(30), 1e30, "-", ","]) assert.equal(lerValor(ruim), null, `${ruim} não é dinheiro`);
+  assert.deepEqual(["R$ 1.234,56", "R$1 234,56", "1.234,56 reais", "(1.234,56)", "1.234,56-", "-R$ 1.234,56", "1.234,56 D"].map(lerValor), Array(7).fill(123456));
   assert.equal(formatar(-123456), "-1.234,56"); assert.equal(formatar(5), "0,05");
 });
 test("datas que não existem viram nulo", () => assert.deepEqual(["31/11/2026", "5/11/26", "05/11", "2026-02-28"].map(lerData), [null, "2026-11-05", null, "2026-02-28"]));
@@ -77,6 +79,18 @@ test("resposta malformada da IA não derruba nada", () => {
   for (const r of [null, [], "x", { lancamentos: "x" }, { lancamentos: [null, 3, {}] }, { emissor: {}, lancamentos: [] }]) normalizar(r, d, id);
   const [l] = normalizar({ lancamentos: [{ data: "2026-02-30", valor: "??", pagina: 99, sentido: "?" }] }, d, id).lancs;
   assert.deepEqual([l.data, l.valor, l.pagina], [null, null, 1]); assert.match(l.ilegivel, /entrada ou saída/);
+});
+test("3 mil respostas absurdas da IA: nada quebra e nada inválido chega à planilha", () => {
+  let s = 7; const sorte = () => (s = s * 16807 % 2147483647) / 2147483647, um = a => a[Math.floor(sorte() * a.length)];
+  const lixo = () => um([null, undefined, "", 0, -1, 1e30, NaN, true, [], {}, "abc", "12,50", "3%", "2026-13-45", "2026-11-03", "03/11/2026", "C", "saída", "<b>", "\u0000\ud800", "9".repeat(400), { a: 1 }, "4.2.01", "__proto__"]);
+  const monte = nomes => Object.fromEntries(nomes.filter(() => sorte() < 0.85).map(n => [n, lixo()]));
+  for (let i = 0; i < 3000; i++) {
+    const lancamentos = Array.from({ length: 3 }, () => (sorte() < 0.1 ? lixo() : monte(["data", "valor", "sentido", "historico", "contraparte", "conta_codigo", "linha", "pagina", "duvida", "ilegivel", "saldo_apos"])));
+    let n = 0; const o = normalizar({ ...monte(["tipo", "titular", "conta", "agencia", "inicio", "fim", "saldo_inicial", "saldo_final"]), lancamentos }, { ...doc("a", "extrato"), paginas: [{ linhas: [] }] }, () => "n" + n++);
+    const e = { docs: [{ ...doc("a", o.tipo, o.meta), lidos: o.lancs.length }], lancs: o.lancs, plano, contas: {} };
+    for (const l of o.lancs) { assert.ok(l.valor === null || (Number.isSafeInteger(l.valor) && l.valor >= 0)); assert.ok(["C", "D"].includes(l.sentido)); assert.ok(l.data === null || lerData(l.data) === l.data); assert.equal(typeof l.historico, "string"); }
+    conferir(e); gerarLancamentos(e); gerarOFX(e, e.docs[0]); if (i % 20 === 0) gerarXLSX(e);
+  }
 });
 test("resposta cortada aproveita os lançamentos inteiros", () => {
   const inteira = JSON.stringify({ tipo: "extrato", saldo_final: "1,00 C", lancamentos: [{ historico: 'Loja "}]" \\', valor: "1,00" }, { valor: "2,00" }, { valor: "3,00" }] });

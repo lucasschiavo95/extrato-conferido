@@ -1,6 +1,7 @@
 // Abre PDF e foto no navegador e devolve páginas com imagem e linhas de texto.
 export const MAX_PAGINAS = 12;
 const LADO_MAXIMO = 1870; // pixels: nítido na tela e suficiente para a IA
+const FOTO_MAXIMA = 4000; // foto maior que isso só gasta memória: a leitura usa uma versão bem menor
 export class ErroDeArquivo extends Error {} // mensagem pronta para mostrar
 
 const lib = caminho => new URL(`../lib/${caminho}`, import.meta.url).href;
@@ -47,11 +48,16 @@ function emBranco(canvas) {
 const emJPEG = canvas => new Promise((ok, erro) => canvas.toBlob(b => (b ? ok(b) : erro(new Error("canvas vazio"))), "image/jpeg", .88));
 
 async function abrirFoto(blob) {
-  if (!/^image\/(jpeg|png|webp)$/.test(blob.type)) throw new ErroDeArquivo("use PDF, JPG, PNG ou WebP. Foto HEIC do iPhone precisa virar JPG antes.");
+  if (!/^image\/(jpeg|png|webp)$/.test(blob.type)) throw new ErroDeArquivo("não serve. Use PDF, JPG, PNG ou WebP. Foto HEIC do iPhone precisa virar JPG antes.");
   const url = URL.createObjectURL(blob), img = new Image();
   img.src = url;
   try { await img.decode(); } catch { URL.revokeObjectURL(url); throw new ErroDeArquivo("não abriu. A imagem pode estar corrompida."); }
-  return { temTexto: false, paginas: [{ url, blob, w: img.naturalWidth, h: img.naturalHeight, linhas: [] }] };
+  const w = img.naturalWidth, h = img.naturalHeight, escala = FOTO_MAXIMA / Math.max(w, h);
+  if (escala >= 1) return { temTexto: false, paginas: [{ url, blob, w, h, linhas: [] }] };
+  const canvas = document.createElement("canvas"); canvas.width = Math.round(w * escala); canvas.height = Math.round(h * escala);
+  canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height); URL.revokeObjectURL(url);
+  const menor = await emJPEG(canvas), pagina = { url: URL.createObjectURL(menor), blob: menor, w: canvas.width, h: canvas.height, linhas: [] };
+  canvas.width = 0; return { temTexto: false, paginas: [pagina] };
 }
 
 async function abrirPDF(blob, aoAndar) {
@@ -82,5 +88,13 @@ async function abrirPDF(blob, aoAndar) {
 }
 
 export const soltar = paginas => paginas?.forEach(p => URL.revokeObjectURL(p.url));
-export const abrirArquivo = (blob, nome, aoAndar = () => {}) =>
-  blob.type === "application/pdf" || /\.pdf$/i.test(nome) ? abrirPDF(blob, aoAndar) : abrirFoto(blob);
+
+// O conteúdo manda mais que o nome: foto salva como .pdf e PDF salvo como .jpg abrem do mesmo jeito
+async function tipoReal(blob) {
+  const inicio = new TextDecoder("latin1").decode(await blob.slice(0, 1024).arrayBuffer());
+  return inicio.includes("%PDF-") ? "application/pdf" : inicio.startsWith("\xff\xd8\xff") ? "image/jpeg" : inicio.startsWith("\x89PNG") ? "image/png" : /^RIFF[^]{4}WEBP/.test(inicio) ? "image/webp" : null;
+}
+export async function abrirArquivo(blob, nome, aoAndar = () => {}) {
+  const tipo = await tipoReal(blob) || (/\.pdf$/i.test(nome) ? "application/pdf" : blob.type);
+  return tipo === "application/pdf" ? abrirPDF(blob, aoAndar) : abrirFoto(tipo === blob.type ? blob : new Blob([blob], { type: tipo }));
+}

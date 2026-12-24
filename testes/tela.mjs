@@ -371,6 +371,21 @@ const cenarios = {
     await p.click("#filtro-todos"); assert.equal(await p.locator("#b-todos").count(), 0); assert.equal(await pend(p), 8, "pendente nunca entra");
     return p;
   },
+  async "sessão estragada não deixa a página em branco"() {
+    const p = await abrir(); const casos = [{ docs: [null, 5], lancs: [null, "x"] }, { docs: [{ id: "a", nome: "a.pdf", tipo: "extrato" }], lancs: [{ id: "1", doc: "a", valor: 1e99, data: 7, divisao: "abc" }, { id: "1", doc: "a" }], sel: "1" }];
+    for (const [i, caso] of casos.entries()) { await p.goto(base + "estilo.css"); await p.evaluate(x => sessionStorage.setItem("ec.sessao", x), JSON.stringify(caso)); await p.goto(base); await p.waitForSelector("tr.l"); assert.equal(await p.locator("tr.l").count(), i ? 1 : 28); }
+    assert.match(await aberto(p), /Sem histórico/); assert.match(await p.textContent(".editor"), /Não foi possível ler o valor/); await p.fill("#f-valor", "3%"); await tab(p); await espera(p, "#aviso", "Valor inválido"); await p.waitForFunction(() => document.querySelector("#f-valor").value === "");
+    return p;
+  },
+  async "arquivo com nome trocado abre pelo conteúdo, e o que não serve explica"() {
+    const p = await abrir(), manda = (name, mimeType, buffer) => p.setInputFiles("#arquivo", { name, mimeType, buffer });
+    await manda("recibo.pdf", "application/pdf", fs.readFileSync(RECIBO)); await espera(p, "#abas", "recibo.pdf"); await lido(p); assert.equal(await p.locator(".pagina.foto, .pagina").count(), 1);
+    await manda("extrato.jpg", "image/jpeg", fs.readFileSync(EXTRATO)); await espera(p, "#abas", "extrato.jpg"); await lido(p); assert.equal(await p.locator(".pagina").count(), 2);
+    for (const [nome, tipo, bytes, frase] of [["iphone.heic", "", "ftypheic", "iphone.heic não serve. Use PDF"], ["vazio.pdf", "application/pdf", "", "corrompido"], ["nota.txt", "text/plain", "oi", "não serve"]]) { await manda(nome, tipo, Buffer.from(bytes)); await espera(p, "#aviso", frase); }
+    assert.equal(await p.locator("[data-doc]").count(), 2);
+    const grande = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 6000; c.height = 3000; c.getContext("2d").fillRect(0, 0, 9, 9); const b = await new Promise(r => c.toBlob(r, "image/jpeg")); const { abrirArquivo } = await import("./leitura/arquivo.js"); const { paginas: [g] } = await abrirArquivo(b, "x.jpg"); return [g.w, g.h, g.blob.type]; }); assert.deepEqual(grande, [4000, 2000, "image/jpeg"]);
+    return p;
+  },
   async "sem documentos"() {
     const p = await abrir(); for (let i = 0; i < 3; i++) await p.click("[data-tirar]");
     await foto(p, "11-vazio"); await p.click("[data-exemplo]"); await pronto(p); assert.equal(await pend(p), 8);

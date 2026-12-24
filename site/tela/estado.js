@@ -2,6 +2,7 @@
 // Plano e regras ficam no navegador. Lançamentos ficam só nesta aba e somem quando ela fecha.
 import { PLANO_EXEMPLO, escreverPlano, lerPlano } from "../regras/plano.js";
 import { lerModelo } from "../regras/modelo.js";
+import { lerData } from "../regras/valores.js";
 import { conferir } from "../regras/conferencia.js";
 import { buscar, guardar } from "./util.js";
 
@@ -71,11 +72,23 @@ export function salvarPlano(plano, contas) {
   atualizar();
 }
 export function salvarModelo(modelo) { E.modelo = modelo; guardar("localStorage", "ec.modelo", modelo); }
+// O que foi salvo pode vir de outra versão da página ou estragado. Fica só o que dá para usar.
+const texto = v => (typeof v === "string" ? v : ""), objeto = v => !!v && typeof v === "object" && !Array.isArray(v);
+function limpar(s) {
+  const docs = s.docs.filter(d => objeto(d) && texto(d.id)).map(d => ({ ...d, nome: texto(d.nome) || "documento", tipo: d.tipo === "extrato" ? "extrato" : "recibo", meta: objeto(d.meta) ? d.meta : {} }));
+  const ids = new Set(docs.map(d => d.id)), vistos = new Set();
+  const lancs = s.lancs.filter(l => objeto(l) && texto(l.id) && ids.has(l.doc) && !vistos.has(l.id) && vistos.add(l.id)).map(({ divisao, ...l }) => ({
+    ...l, valor: Number.isSafeInteger(l.valor) ? l.valor : null, data: lerData(l.data), sentido: l.sentido === "C" ? "C" : "D", historico: texto(l.historico) || "Sem histórico", contraparte: texto(l.contraparte), conta: texto(l.conta),
+    ...(Array.isArray(divisao) && divisao.length && divisao.every(objeto) ? { divisao } : {}),
+  }));
+  return { docs, lancs };
+}
 export function restaurar(salvo) {
   const s = Array.isArray(salvo?.docs) && salvo.docs.length ? salvo : buscar("sessionStorage", "ec.sessao", null);
   if (!Array.isArray(s?.docs) || !Array.isArray(s.lancs) || !s.docs.length) return false;
-  const ids = new Set(s.docs.map(d => d.id));
-  Object.assign(E, { docs: s.docs, lancs: s.lancs.filter(l => ids.has(l.doc)) });
+  const limpo = limpar(s); if (!limpo.docs.length) return false;
+  try { conferir({ ...E, ...limpo }); } catch (e) { console.warn("A sessão salva não pôde ser aberta.", e); return false; }
+  Object.assign(E, limpo);
   Object.assign(tela, { doc: s.doc ?? s.docAtual, sel: s.sel, filtro: s.filtro === "pend" ? "pend" : "todos" });
   return true;
 }

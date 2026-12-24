@@ -11,6 +11,7 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 - Soma tudo e compara com o saldo inicial, o final e os do meio.
 - Aponta lançamento repetido, data fora do período, conta duvidosa e leitura de foto.
 - Mostra o total por conta, igual ao da planilha, antes de exportar.
+- Abre pelo conteúdo do arquivo: foto salva como PDF, ou PDF salvo como JPG, não atrapalha.
 - Gira foto deitada, aceita print colado com Ctrl+V e separa a lista por documento.
 - Aponta o mesmo documento enviado duas vezes e evita lançar em dobro o comprovante que já está no extrato.
 - Liga à mão um comprovante a um pagamento, mesmo com valor diferente, e mostra a diferença.

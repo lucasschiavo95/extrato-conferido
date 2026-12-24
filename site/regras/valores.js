@@ -1,9 +1,14 @@
 // Leitura e escrita de dinheiro e datas. Valores são sempre inteiros em centavos.
 
+const MAXIMO = 1e13; // cem bilhões de reais: acima disso é erro de leitura
+const caber = centavos => (centavos < MAXIMO ? centavos : null);
+
+// Só aceita o que é inteiro um valor. "3%", "12abc" ou uma data não podem virar dinheiro calados.
 export function lerValor(texto) {
-  if (typeof texto === "number") return Number.isFinite(texto) ? Math.round(Math.abs(texto) * 100) : null;
-  const s = String(texto ?? "").replace(/r\$/i, "").replace(/[^\d.,]/g, "");
-  if (!/\d/.test(s)) return null;
+  if (typeof texto === "number") return Number.isFinite(texto) ? caber(Math.round(Math.abs(texto) * 100)) : null;
+  const t = String(texto ?? "").replace(/r\$|\bbrl\b|\breais\b/i, "").replace(/\s/g, "");
+  if (!/^[-−+(]*[\d.,]*\d[\d.,]*[-−)]*(c|d|cr|db)?$/i.test(t)) return null;
+  const s = t.replace(/[^\d.,]/g, "");
 
   const virgula = s.lastIndexOf(","), ponto = s.lastIndexOf(".");
   let corte = -1; // posição do separador decimal
@@ -15,7 +20,7 @@ export function lerValor(texto) {
   const inteiro = (corte < 0 ? s : s.slice(0, corte)).replace(/\D/g, "") || "0";
   const decimal = corte < 0 ? "" : s.slice(corte + 1).replace(/\D/g, "");
   if (decimal.length > 2) return null;
-  return Number(inteiro) * 100 + Number(decimal.padEnd(2, "0"));
+  return caber(Number(inteiro) * 100 + Number(decimal.padEnd(2, "0")));
 }
 
 // Saldo pode ser negativo: "-1.200,00", "1.200,00 D", "(1.200,00)" ou "1.200,00-"
