@@ -91,6 +91,15 @@ function gravarPlano() {
   avisar(`Plano salvo com ${plural(plano.length, "conta", "contas")}.${orfaos ? ` ${plural(orfaos, "lançamento ficou", "lançamentos ficaram")} sem conta. Leia de novo com a IA ou escolha à mão.` : ""}`, { tempo: orfaos ? 9000 : 4500 });
 }
 
+// ---------- senha do PDF ----------
+export function pedirSenha(nome, errada) {
+  const dlg = $("dSenha"), campo = $("senha"); let senha = null;
+  $("senhaDe").textContent = nome; $("erroSenha").textContent = errada ? "Senha errada. Tente de novo." : ""; campo.value = "";
+  $("fSenha").onsubmit = e => { e.preventDefault(); if (!campo.value) { $("erroSenha").textContent = "Digite a senha."; campo.focus(); return; } senha = campo.value; dlg.close(); };
+  dlg.showModal(); campo.focus();
+  return new Promise(ok => dlg.addEventListener("close", () => { campo.value = ""; ok(senha); }, { once: true }));
+}
+
 // ---------- dados do documento ----------
 let contaDoBanco = "";
 export function abrirDados() {

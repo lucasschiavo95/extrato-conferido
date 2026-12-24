@@ -188,3 +188,5 @@ pre { margin: 0 0 6px; padding: 10px 12px; overflow-x: auto; background: var(--c
   .guia { padding-block: 8px; font-size: 14px } .guia h2, .guia .sub { display: none } .guia ol { grid-column: 1; grid-row: 1; gap: 4px 24px }
   .resumo { padding-block: 10px } .equacao { margin-top: 4px } .avanco { margin-top: 8px } .barra { padding-block: 8px }
 }
+#acaoDoc p.ruim { flex: 1 0 100% } /* erro ocupa a linha toda, e os botões ficam embaixo */
+#fSenha { margin-top: 14px } #fSenha .sub { margin-top: 8px }

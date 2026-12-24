@@ -6,7 +6,9 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 
 ## O que a demo faz
 
-- Lê PDF com texto, PDF escaneado e foto (JPG, PNG, WebP), até 12 páginas por arquivo.
+- Lê PDF com texto, PDF escaneado e foto (JPG, PNG, WebP), até 30 páginas por arquivo.
+- Abre PDF com senha. A senha não é guardada nem enviada.
+- Se a leitura de um documento longo parar, guarda o que veio e continua da mesma página.
 - Compara cada valor com o texto do PDF. Valor que não está lá vira pendência.
 - Soma tudo e compara com o saldo inicial, o final e os do meio.
 - Aponta lançamento repetido, data fora do período, conta duvidosa e leitura de foto.

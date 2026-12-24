@@ -1,5 +1,5 @@
 // Abre PDF e foto no navegador e devolve páginas com imagem e linhas de texto.
-export const MAX_PAGINAS = 12;
+export const MAX_PAGINAS = 30;
 const LADO_MAXIMO = 1870; // pixels: nítido na tela e suficiente para a IA
 const FOTO_MAXIMA = 4000; // foto maior que isso só gasta memória: a leitura usa uma versão bem menor
 export class ErroDeArquivo extends Error {} // mensagem pronta para mostrar
@@ -63,13 +63,17 @@ async function abrirFoto(blob) {
   canvas.width = 0; return { temTexto: false, paginas: [pagina] };
 }
 
-async function abrirPDF(blob, aoAndar) {
+// pedirSenha(errada) devolve a senha, ou null se a pessoa desistir. Ela só abre o arquivo aqui: não é guardada nem enviada.
+async function abrirPDF(blob, aoAndar, pedirSenha) {
   const js = await carregarPdfjs();
   // useWasm: false e wasmUrl juntos fazem o pdf.js decodificar scanner (CCITT, JBIG2, JPEG 2000) só com JavaScript
   const tarefa = js.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false, useWasm: false, wasmUrl: lib("decodificadores/") });
   try {
-    const pdf = await tarefa.promise.catch(e => { throw new ErroDeArquivo(e?.name === "PasswordException" ? "tem senha. Salve uma cópia sem senha e envie de novo." : "não abriu. O PDF pode estar corrompido."); });
-    if (pdf.numPages > MAX_PAGINAS) throw new ErroDeArquivo(`tem ${pdf.numPages} páginas. A demo lê até ${MAX_PAGINAS} por arquivo.`);
+    const pdf = await new Promise((ok, erro) => {
+      tarefa.onPassword = async (tentar, motivo) => { const senha = await pedirSenha(motivo === js.PasswordResponses.INCORRECT_PASSWORD); senha === null ? erro(new ErroDeArquivo("precisa da senha para abrir.")) : tentar(senha); };
+      tarefa.promise.then(ok, () => erro(new ErroDeArquivo("não abriu. O PDF pode estar corrompido.")));
+    });
+    if (pdf.numPages > MAX_PAGINAS) throw new ErroDeArquivo(`tem ${pdf.numPages} páginas. A página lê até ${MAX_PAGINAS} por arquivo. Divida em partes, por exemplo uma por mês.`);
 
     const paginas = [];
     let brancas = 0;
@@ -97,7 +101,7 @@ async function tipoReal(blob) {
   const inicio = new TextDecoder("latin1").decode(await blob.slice(0, 1024).arrayBuffer());
   return inicio.includes("%PDF-") ? "application/pdf" : inicio.startsWith("\xff\xd8\xff") ? "image/jpeg" : inicio.startsWith("\x89PNG") ? "image/png" : /^RIFF[^]{4}WEBP/.test(inicio) ? "image/webp" : null;
 }
-export async function abrirArquivo(blob, nome, aoAndar = () => {}) {
+export async function abrirArquivo(blob, nome, aoAndar = () => {}, pedirSenha = async () => null) {
   const tipo = await tipoReal(blob) || (/\.pdf$/i.test(nome) ? "application/pdf" : blob.type);
-  return tipo === "application/pdf" ? abrirPDF(blob, aoAndar) : abrirFoto(tipo === blob.type ? blob : new Blob([blob], { type: tipo }));
+  return tipo === "application/pdf" ? abrirPDF(blob, aoAndar, pedirSenha) : abrirFoto(tipo === blob.type ? blob : new Blob([blob], { type: tipo }));
 }

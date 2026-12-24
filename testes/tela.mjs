@@ -31,6 +31,12 @@ function claudeSimulado({ documentos }) {
   const sample = async () => {};
   sample.limits = async () => ({ maxPromptBytes: 262144, ...(window.semImagens ? {} : { images: { maxCount: 5, maxInputBytes: 2e7, mediaTypes: ["image/jpeg", "image/png", "image/webp"] } }) });
   const responder = texto => {
+    if (window.longo) {
+      const [, de, ate = de] = texto.match(/(?:a página|as páginas) (\d+)(?: a (\d+))?/).map(Number), fim = ate || de;
+      if (window.longo.cai >= de && window.longo.cai <= fim) throw { code: "rate_limited", message: "muitas" };
+      window.demora = window.longo.lento >= de && window.longo.lento <= fim ? 9000 : 0;
+      return { tipo: "extrato", ...(de === 1 ? { titular: "Loja", inicio: "2026-11-01", fim: "2026-11-30", saldo_inicial: "1.000,00 C" } : {}), ...(fim === 25 ? { saldo_final: "675,00 C" } : {}), lancamentos: Array.from({ length: fim - de + 1 }, (_, i) => ({ pagina: de + i, data: `2026-11-${String(de + i).padStart(2, "0")}`, valor: `${de + i},00`, sentido: "D", historico: "Compra " + (de + i), conta_codigo: "4.2.09" })) };
+    }
     if (window.fatura) return { tipo: "fatura", titular: "Padaria", conta: "final 7731", saldo_inicial: "3.260,00 D", saldo_final: "40,00 D", lancamentos: [{ pagina: 1, data: "2026-11-04", valor: "3.260,00", sentido: "C", historico: "Pagamento da fatura anterior", conta_codigo: "1.1.02" }, { pagina: 1, data: "2026-11-05", valor: "50,00", sentido: "D", historico: "Combustível", conta_codigo: "4.2.09" }, { pagina: 1, data: "2026-11-06", valor: "10,00", sentido: "C", historico: "Estorno", conta_codigo: "4.2.09" }] };
     if (window.vazio) return { tipo: "recibo", lancamentos: [] };
     if (/não tem texto/.test(texto)) { const l = documentos[2].lancamentos[0]; return { tipo: "recibo", lancamentos: [{ ...l, valor: reais(l.valor), sentido: "saída", conta_codigo: l.conta }] }; }
@@ -76,6 +82,17 @@ const titulo = p => p.textContent("#resumo h2"), aviso = p => p.textContent("#av
 const espera = (p, seletor, trecho) => p.waitForFunction(([s, t]) => document.querySelector(s)?.textContent.includes(t), [seletor, trecho]);
 const lido = p => espera(p, "#acaoDoc", "Lido pelo Claude");
 const tab = p => p.keyboard.press("Tab");
+
+// PDF mínimo: uma lista de [x, y, texto] por página
+function montarPDF(paginas) {
+  const objetos = ["<</Type/Catalog/Pages 2 0 R>>", `<</Type/Pages/Kids[${paginas.map((_, i) => `${4 + i * 2} 0 R`).join(" ")}]/Count ${paginas.length}>>`, "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>"];
+  paginas.forEach((textos, i) => {
+    const corpo = textos.map(([x, y, t]) => `BT /F1 9 Tf 1 0 0 1 ${x} ${y} Tm (${t}) Tj ET`).join("\n");
+    objetos.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5 + i * 2} 0 R>>`, `<</Length ${corpo.length}>>\nstream\n${corpo}\nendstream`);
+  });
+  let pdf = "%PDF-1.4\n"; const onde = objetos.map((o, i) => { const inicio = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return inicio; }), indice = pdf.length;
+  return Buffer.from(pdf + `xref\n0 ${onde.length + 1}\n0000000000 65535 f \n${onde.map(n => String(n).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<</Size ${onde.length + 1}/Root 1 0 R>>\nstartxref\n${indice}\n%%EOF`);
+}
 
 const cenarios = {
   async "conferir, desfazer e apagar"() {
@@ -181,7 +198,7 @@ const cenarios = {
     await p.click("[data-ler]"); await p.click("[data-parar]"); await p.waitForSelector("[data-ler]"); assert.match(await titulo(p), /fecha com/);
     return p;
   },
-  async "PDF de scanner, com senha e longo demais"() {
+  async "PDF de scanner e de 14 páginas"() {
     const p = await abrir({ claude: false });
     for (const f of ["scan-ccitt.pdf", "scan-jpx.pdf"]) {
       await p.setInputFiles("#arquivo", dificeis + f);
@@ -193,7 +210,7 @@ const cenarios = {
       });
       assert.ok(tinta > 300, `${f} abriu em branco (${tinta})`);
     }
-    for (const [f, m] of [["senha.pdf", "tem senha"], ["14pag.pdf", "14 páginas"]]) { await p.setInputFiles("#arquivo", dificeis + f); await espera(p, "#aviso span", m); }
+    await p.setInputFiles("#arquivo", dificeis + "14pag.pdf"); await espera(p, "#abas", "14pag.pdf"); assert.equal(await p.locator(".pagina").count(), 14);
     return p;
   },
   async "recarregar não perde o trabalho"() {
@@ -388,13 +405,34 @@ const cenarios = {
     return p;
   },
   async "colunas de débito e crédito continuam separadas no texto"() {
-    const p = await abrir(); const t = await p.evaluate(async () => {
-      const linha = (x, y, s) => `BT /F1 9 Tf 1 0 0 1 ${x} ${y} Tm (${s}) Tj ET`, corpo = [linha(40, 700, "01"), linha(75, 700, "Saque"), linha(380, 700, "100,00"), linha(520, 700, "900,00"), linha(40, 680, "02"), linha(75, 680, "Saque"), linha(450, 680, "100,00"), linha(520, 680, "900,00")].join("\n");
-      const objetos = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>", `<</Length ${corpo.length}>>\nstream\n${corpo}\nendstream`];
-      let pdf = "%PDF-1.4\n"; const onde = objetos.map((o, i) => { const inicio = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return inicio; }), indice = pdf.length;
-      pdf += `xref\n0 6\n0000000000 65535 f \n${onde.map(n => String(n).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${indice}\n%%EOF`;
-      const { abrirArquivo } = await import("./leitura/arquivo.js"); return (await abrirArquivo(new Blob([pdf]), "x.pdf")).paginas[0].linhas.map(l => l.texto); });
+    const p = await abrir(), bytes = montarPDF([[[40, 700, "01"], [75, 700, "Saque"], [380, 700, "100,00"], [520, 700, "900,00"], [40, 680, "02"], [75, 680, "Saque"], [450, 680, "100,00"], [520, 680, "900,00"]]]);
+    const t = await p.evaluate(async b => { const { abrirArquivo } = await import("./leitura/arquivo.js"); return (await abrirArquivo(new Blob([new Uint8Array(b)]), "x.pdf")).paginas[0].linhas.map(l => l.texto); }, [...bytes]);
     assert.equal(t.length, 2); const [debito, credito] = t.map(x => x.indexOf("100,00")); assert.ok(credito - debito > 8, t.join("|")); assert.deepEqual(t.map(x => x.split(/\s{3,}/).length), [4, 4]);
+    return p;
+  },
+  async "PDF com senha pede a senha e não a guarda"() {
+    const p = await abrir({ claude: false }), arquivo = dificeis + "senha.pdf", abas = () => p.locator("[data-doc]").count();
+    await p.setInputFiles("#arquivo", arquivo); await p.waitForSelector("#dSenha[open]"); assert.equal(await p.textContent("#senhaDe"), "senha.pdf"); assert.equal(await p.evaluate(() => document.activeElement.id), "senha"); await foto(p, "45-senha");
+    await p.keyboard.press("Enter"); assert.match(await p.textContent("#erroSenha"), /Digite a senha/);
+    await p.fill("#senha", "errada"); await p.keyboard.press("Enter"); await espera(p, "#erroSenha", "Senha errada"); assert.equal(await p.inputValue("#senha"), "");
+    await p.keyboard.press("Escape"); await espera(p, "#aviso span", "precisa da senha"); assert.equal(await abas(), 3);
+    await p.setInputFiles("#arquivo", []); await p.setInputFiles("#arquivo", arquivo); await p.waitForSelector("#dSenha[open]"); await p.fill("#senha", "1234"); await p.click("#fSenha [type=submit]"); await espera(p, "#abas", "senha.pdf"); assert.equal(await p.locator(".pagina").count(), 2);
+    assert.equal(await p.evaluate(() => document.querySelector("#senha").value + JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).match(/"1234"|:1234\b/)), "null");
+    return p;
+  },
+  async "extrato longo que cai no meio continua de onde parou"() {
+    const p = await abrir(); p.errosEsperados = true; const buffer = montarPDF(Array.from({ length: 25 }, (_, i) => [[40, 700, `Lancamento da pagina ${i + 1}`], [480, 700, `${i + 1},00`]]));
+    const linhas = () => p.locator("tr.l").count(), pedidos = () => p.evaluate(() => window.pedidos.map(x => x.texto.match(/(?:a página|as páginas) (\d+)/)[1]).join());
+    await p.evaluate(() => { window.longo = { cai: 10 }; }); await p.setInputFiles("#arquivo", { name: "longo.pdf", mimeType: "application/pdf", buffer }); await espera(p, "#acaoDoc", "Continuar da página 10");
+    assert.equal(await linhas(), 9); assert.equal(await pedidos(), "1,4,7,10"); assert.match(await titulo(p), /incompleta/); assert.match(await p.textContent("#abas"), /incompleto/); await foto(p, "46-continuar"); await p.setViewportSize({ width: 390, height: 844 }); await foto(p, "47-continuar-celular"); await p.setViewportSize({ width: 1440, height: 900 });
+    await p.click("#a-" + await p.evaluate(async () => (await import("./tela/estado.js")).E.lancs[4].id)); await p.fill("#f-historico", "Corrigido por mim"); await tab(p); await espera(p, "tbody", "Corrigido por mim");
+    await p.reload(); await espera(p, "#acaoDoc", "Continuar da página 10"); await p.evaluate(() => { window.longo = { cai: 16 }; }); await p.click("[data-continuar]"); await espera(p, "#acaoDoc", "Continuar da página 16"); assert.equal(await linhas(), 15); assert.equal(await pedidos(), "10,13,16");
+    assert.match(await p.evaluate(() => window.pedidos[0].texto), /Já lido nas páginas anteriores.*um extrato, período de 2026-11-01 a 2026-11-30, último lançamento em 2026-11-09/);
+    // parar no meio guarda o que já veio
+    await p.evaluate(() => { window.pedidos = []; window.longo = { lento: 19 }; }); await p.click("[data-continuar]"); await espera(p, "#andamento", "página 19 de 25"); await p.click("[data-parar]"); await espera(p, "#acaoDoc", "Você parou a leitura"); assert.equal(await linhas(), 18); assert.doesNotMatch(await p.textContent("#acaoDoc"), /Código/);
+    await p.evaluate(() => { window.longo = {}; }); await p.click("[data-continuar]"); await espera(p, "#acaoDoc", "Lido pelo Claude"); assert.equal(await linhas(), 25); assert.match(await titulo(p), /fecha com o extrato/); assert.match(await p.textContent("tbody"), /Corrigido por mim/);
+    assert.deepEqual(await p.evaluate(async () => { const { E } = await import("./tela/estado.js"); return [E.docs[0].lidos, E.lancs.map(l => l.valor / 100).join(), new Set(E.lancs.map(l => l.id)).size]; }), [25, Array.from({ length: 25 }, (_, i) => i + 1).join(), 25]);
+    await p.setInputFiles("#arquivo", { name: "enorme.pdf", mimeType: "application/pdf", buffer: montarPDF(Array.from({ length: 31 }, () => [[40, 700, "x"]])) }); await espera(p, "#aviso span", "31 páginas"); assert.equal(await p.locator("[data-doc]").count(), 1);
     return p;
   },
   async "fatura de cartão usa a conta do cartão, e o pagamento conta uma vez só"() {

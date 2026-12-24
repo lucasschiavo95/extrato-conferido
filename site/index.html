@@ -73,6 +73,17 @@
   <div class="acoes"><button data-fecha>Cancelar</button></div>
 </dialog>
 
+<dialog id="dSenha" aria-labelledby="tSenha">
+  <h2 id="tSenha">Este PDF tem senha</h2>
+  <p class="sub" id="senhaDe"></p>
+  <form id="fSenha">
+    <label for="senha">Senha</label><input id="senha" type="password" autocomplete="off">
+    <p class="sub">Em banco e cartão, costuma ser parte do CPF ou do CNPJ. A senha só abre o arquivo neste navegador: não é guardada nem enviada. Depois de aberto, o documento vai para o Claude ler, como os outros.</p>
+    <p class="ruim" id="erroSenha" role="alert"></p>
+    <div class="acoes"><button class="forte" type="submit">Abrir</button><button type="button" data-fecha>Cancelar</button></div>
+  </form>
+</dialog>
+
 <dialog id="dPlano" aria-labelledby="tPlano">
   <h2 id="tPlano">Plano de contas</h2>
   <p class="sub">Cole o plano do escritório, uma conta por linha, no formato código;nome. Se o sistema usa código reduzido, escreva código;nome;reduzido. Fica salvo só neste navegador.</p>

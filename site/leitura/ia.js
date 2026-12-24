@@ -4,7 +4,14 @@ import { localizar } from "../regras/conferencia.js";
 
 const PAGINAS_POR_VEZ = 3;
 
-function pedido(doc, plano, pags, total, comImagem) {
+// O que as páginas anteriores já disseram. Sem isso, a página 4 de um extrato escaneado não saberia o ano nem a data em que está.
+function contexto(partes) {
+  if (!partes.length) return "";
+  const { tipo, cartao, meta: m, lancs } = juntarPartes(partes), ultima = lancs.at(-1)?.data;
+  return `\nJá lido nas páginas anteriores, só para contexto: é ${cartao ? "uma fatura" : tipo === "extrato" ? "um extrato" : "um recibo"}${m.inicio && m.fim ? `, período de ${m.inicio} a ${m.fim}` : ""}${ultima ? `, último lançamento em ${ultima}` : ""}.\n`;
+}
+
+function pedido(doc, plano, pags, total, comImagem, anterior) {
   const texto = pags.filter(p => p.linhas.length).map(p => `--- página ${p.n} ---\n` + p.linhas.map((l, i) => `${i + 1}| ${l.texto}`).join("\n")).join("\n");
   const inicio = pags[0].n > 1 && doc.paginas[0].linhas.length ? `\nCabeçalho da página 1, só para contexto (não extraia lançamentos dele):\n${doc.paginas[0].linhas.slice(0, 8).map(l => l.texto).join("\n")}\n` : "";
   return `Você lê documentos financeiros brasileiros para um escritório de contabilidade. ${comImagem ? "As imagens são" : "O texto abaixo traz"} ${pags.length === 1 ? `a página ${pags[0].n}` : `as páginas ${pags[0].n} a ${pags.at(-1).n}`} de ${total} do arquivo.
@@ -32,44 +39,46 @@ Regras:
 
 Plano de contas:
 ${plano.map(c => `${c.codigo} ${c.nome}`).join("\n")}
-${inicio}${texto ? `\nTexto extraído do arquivo, com linhas numeradas por página. Use-o para copiar valores com exatidão. O espaço entre as colunas foi mantido:\n${texto}` : "\nO arquivo não tem texto. Leia pela imagem."}`;
+${inicio}${anterior}${texto ? `\nTexto extraído do arquivo, com linhas numeradas por página. Use-o para copiar valores com exatidão. O espaço entre as colunas foi mantido:\n${texto}` : "\nO arquivo não tem texto. Leia pela imagem."}`;
 }
 
 // aoAndar(lançamentos já escritos, página em que está)
-// Se parar no meio, devolve o que já leu com "falha" preenchida. Só lança erro quando não sobrou nada.
-export async function lerComIA(sample, doc, plano, { signal, aoAndar, novoId }) {
+// Se parar no meio, devolve o que já leu com "falha" e a página em que "parou". Só lança erro quando não sobrou nada.
+// "anterior" é uma leitura { tipo, cartao, meta, lancs } que parou, para continuar da página "desde".
+export async function lerComIA(sample, doc, plano, { signal, aoAndar, novoId, desde = 1, anterior = null }) {
   const limites = await sample.limits().catch(() => null), imagens = Math.min(limites?.images?.maxCount || 0, PAGINAS_POR_VEZ);
   if (!imagens && !doc.temTexto) throw { code: "images_unavailable" };
-  const paginas = doc.paginas.map((p, i) => ({ ...p, n: i + 1 })), porVez = imagens || PAGINAS_POR_VEZ, partes = [], fila = [];
-  for (let i = 0; i < paginas.length; i += porVez) fila.push(paginas.slice(i, i + porVez));
-  let comImagem = imagens > 0, falha = null;
+  const paginas = doc.paginas.map((p, i) => ({ ...p, n: i + 1 })), porVez = imagens || PAGINAS_POR_VEZ, partes = anterior ? [anterior] : [], fila = [], jaTinha = partes.length;
+  for (let i = desde - 1; i < paginas.length; i += porVez) fila.push(paginas.slice(i, i + porVez));
+  let comImagem = imagens > 0, falha = null, parou = null;
 
   while (fila.length && !falha) {
     const lote = fila.shift(), antes = partes.reduce((s, p) => s + p.lancs.length, 0);
     aoAndar(antes, lote[0].n);
     try {
-      partes.push(normalizar(await sample.json(pedido(doc, plano, lote, paginas.length, comImagem), {
+      partes.push(normalizar(await sample.json(pedido(doc, plano, lote, paginas.length, comImagem, contexto(partes)), {
         signal, cache: false, ...(comImagem ? { images: lote.map(p => p.blob) } : {}),
         onText: ({ text }) => aoAndar(antes + (text.match(/"sentido"/g) || []).length, lote[0].n),
       }), doc, novoId));
     } catch (e) {
-      if (e?.code === "cancelled") throw e;
+      if (e?.code === "cancelled" && partes.length === jaTinha) throw e;
       // Pede menos, uma vez só: o PDF com texto dispensa a imagem, e a resposta cortada vira uma página por vez
       if (comImagem && doc.temTexto && /^image/.test(e?.code)) { comImagem = false; fila.unshift(lote); continue; }
       if (e?.code === "invalid_json" && lote.length > 1) { fila.unshift(...lote.map(p => [p])); continue; }
-      const resgate = e?.code !== "refused" && aproveitar(e?.text);
+      const resgate = !["refused", "cancelled"].includes(e?.code) && aproveitar(e?.text);
       if (resgate) partes.push(normalizar(resgate, doc, novoId));
-      if (!partes.some(p => p.lancs.length)) throw e;
-      falha = e;
+      if (!partes.slice(jaTinha).some(p => p.lancs.length)) throw e;
+      falha = e; parou = lote[0].n;
     }
   }
-  const leitura = { ...juntarPartes(partes), falha };
+  const leitura = { ...juntarPartes(partes), falha, parou };
   localizar(leitura.lancs, doc.paginas);
   return leitura;
 }
 
 const FORA_DO_AR = "O Claude não está disponível nesta visualização. Abra a página no claude.ai pelo navegador.";
 const MENSAGENS = {
+  cancelled: "Você parou a leitura.",
   not_granted: "A página não tem permissão para usar o Claude. Recarregue e aceite o pedido para ler documentos.",
   sampling_disabled: "O Claude não está disponível nesta conta.",
   not_declared: FORA_DO_AR, capability_disabled: FORA_DO_AR, capability_removed: "Este aplicativo do Claude está desatualizado. Abra a página no navegador.",
@@ -87,5 +96,5 @@ const MENSAGENS = {
 // Texto para a pessoa e detalhe para quem for investigar
 export function explicar(e) {
   const codigo = e?.code || e?.name || "erro", texto = MENSAGENS[e?.reason] || MENSAGENS[codigo];
-  return { texto: texto || "A leitura falhou. Tente de novo.", detalhe: texto ? codigo : `${codigo}: ${String(e?.message || "sem descrição").slice(0, 200)}` };
+  return { texto: texto || "A leitura falhou. Tente de novo.", detalhe: codigo === "cancelled" ? "" : texto ? codigo : `${codigo}: ${String(e?.message || "sem descrição").slice(0, 200)}` };
 }

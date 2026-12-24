@@ -3,7 +3,7 @@ import { $, avisar, buscar, calar, guardar, plural } from "./util.js";
 import { E, aoMudar, atualizar, conferencia, desfazer, docPor, ehExemplo, lancPor, mudar, novoId, paginas, podeDesfazer, restaurar, tela } from "./estado.js";
 import { desenharAbas, ligarDocumento, mostrarDoc, recolherDoc } from "./documento.js";
 import { desenharLista, desenharResumo, irParaDocumento, ligarLista, limparBusca, proximaPendencia, selecionar } from "./lista.js";
-import { abrirDados, abrirExportar, definirDownloads, ligarDialogos } from "./dialogos.js";
+import { abrirDados, abrirExportar, definirDownloads, ligarDialogos, pedirSenha } from "./dialogos.js";
 import { ligarLigar } from "./ligar.js";
 import { definirIA, erros, ler, leituras, parar, temIA } from "./leituras.js";
 import { buscarPaginas, guardarPaginas, limparAntigas } from "../leitura/imagens.js";
@@ -30,7 +30,7 @@ async function receber(arquivos) {
     try {
       const digital = await impressaoDigital(f);
       if (digital && E.docs.some(d => d.digital === digital)) throw new ErroDeArquivo("já está aberto.");
-      const a = await abrirArquivo(f, f.name, (n, total) => avisar(`Abrindo ${f.name}, página ${n} de ${total}`, { tempo: 60000 })), id = novoId();
+      const a = await abrirArquivo(f, f.name, (n, total) => avisar(`Abrindo ${f.name}, página ${n} de ${total}`, { tempo: 60000 }), errada => pedirSenha(f.name, errada)), id = novoId();
       paginas.set(id, a.paginas); novos.push(id); guardarPaginas(id, a.paginas);
       mudar(() => { // o exemplo sai de cena para não casar com documento de verdade
         E.docs = E.docs.filter(d => !ehExemplo(d)); E.lancs = E.lancs.filter(l => docPor(l.doc));
@@ -123,7 +123,7 @@ $("abreGuia").onclick = () => { mostrarGuia($("guia").hidden); if (!$("guia").hi
 $("fechaGuia").onclick = () => { mostrarGuia(false); $("abreGuia").focus(); };
 $("guiaPendentes").onclick = () => proximaPendencia(null);
 $("abas").onclick = e => { const id = e.target.closest("[data-doc]")?.dataset.doc; if (id) { tela.doc = id; if (lancPor(tela.sel)?.doc !== id) tela.sel = null; recolherDoc(false); atualizar(); mostrarDoc(); irParaDocumento(id); } };
-$("acaoDoc").onclick = e => { const b = e.target.closest("button")?.dataset; if (!b) return; if ("ler" in b) ler(tela.doc); if ("parar" in b) parar(tela.doc); if ("completei" in b) mudar(() => { docPor(tela.doc).incompleta = null; }); if ("tirar" in b) remover(tela.doc); };
+$("acaoDoc").onclick = e => { const b = e.target.closest("button")?.dataset; if (!b) return; if ("ler" in b) ler(tela.doc); if ("continuar" in b) ler(tela.doc, true); if ("parar" in b) parar(tela.doc); if ("completei" in b) mudar(() => { docPor(tela.doc).incompleta = null; }); if ("tirar" in b) remover(tela.doc); };
 $("papel").addEventListener("click", e => { const b = e.target.closest("button")?.dataset; if (!b) return; if ("enviar" in b) $("arquivo").click(); if ("exemplo" in b) abrirExemplo(); });
 
 addEventListener("paste", e => {

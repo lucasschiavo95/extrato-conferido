@@ -19,8 +19,8 @@ export function desenharResumo() {
   const d = docPor(tela.doc), meus = E.lancs.filter(l => l.doc === d.id), s = saldos.get(d.id);
   let titulo = "", texto = "", tom = "", numeros = "";
 
-  if (leituras.has(d.id)) { titulo = "Lendo o documento"; texto = meus.length ? "Os lançamentos abaixo serão trocados pela nova leitura." : "Os lançamentos aparecem aqui quando a leitura terminar."; }
-  else if (faltaLer(d)) { titulo = "Leitura incompleta"; tom = "ruim"; texto = "Compare com o documento e acrescente o que falta, ou leia de novo."; }
+  if (leituras.has(d.id)) { titulo = "Lendo o documento"; texto = meus.length ? (leituras.get(d.id).continuar ? `Os lançamentos até a página ${d.incompleta?.pagina - 1} ficam como estão.` : "Os lançamentos abaixo serão trocados pela nova leitura.") : "Os lançamentos aparecem aqui quando a leitura terminar."; }
+  else if (faltaLer(d)) { titulo = "Leitura incompleta"; tom = "ruim"; texto = "Compare com o documento e acrescente o que falta, ou use os botões no painel do documento."; }
   else if (!meus.length) { titulo = "Nenhum lançamento lido"; texto = "Use Ler com a IA, no painel do documento."; }
   else if (!s) {
     const par = meus.find(l => pares.has(l.id));
