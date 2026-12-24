@@ -386,6 +386,16 @@ const cenarios = {
     const grande = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 6000; c.height = 3000; c.getContext("2d").fillRect(0, 0, 9, 9); const b = await new Promise(r => c.toBlob(r, "image/jpeg")); const { abrirArquivo } = await import("./leitura/arquivo.js"); const { paginas: [g] } = await abrirArquivo(b, "x.jpg"); return [g.w, g.h, g.blob.type]; }); assert.deepEqual(grande, [4000, 2000, "image/jpeg"]);
     return p;
   },
+  async "colunas de débito e crédito continuam separadas no texto"() {
+    const p = await abrir(); const t = await p.evaluate(async () => {
+      const linha = (x, y, s) => `BT /F1 9 Tf 1 0 0 1 ${x} ${y} Tm (${s}) Tj ET`, corpo = [linha(40, 700, "01"), linha(75, 700, "Saque"), linha(380, 700, "100,00"), linha(520, 700, "900,00"), linha(40, 680, "02"), linha(75, 680, "Saque"), linha(450, 680, "100,00"), linha(520, 680, "900,00")].join("\n");
+      const objetos = ["<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Kids[3 0 R]/Count 1>>", "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</Font<</F1 4 0 R>>>>/Contents 5 0 R>>", "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>", `<</Length ${corpo.length}>>\nstream\n${corpo}\nendstream`];
+      let pdf = "%PDF-1.4\n"; const onde = objetos.map((o, i) => { const inicio = pdf.length; pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; return inicio; }), indice = pdf.length;
+      pdf += `xref\n0 6\n0000000000 65535 f \n${onde.map(n => String(n).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${indice}\n%%EOF`;
+      const { abrirArquivo } = await import("./leitura/arquivo.js"); return (await abrirArquivo(new Blob([pdf]), "x.pdf")).paginas[0].linhas.map(l => l.texto); });
+    assert.equal(t.length, 2); const [debito, credito] = t.map(x => x.indexOf("100,00")); assert.ok(credito - debito > 8, t.join("|")); assert.deepEqual(t.map(x => x.split(/\s{3,}/).length), [4, 4]);
+    return p;
+  },
   async "sem documentos"() {
     const p = await abrir(); for (let i = 0; i < 3; i++) await p.click("[data-tirar]");
     await foto(p, "11-vazio"); await p.click("[data-exemplo]"); await pronto(p); assert.equal(await pend(p), 8);

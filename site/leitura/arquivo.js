@@ -30,11 +30,14 @@ function montarLinhas(itens, vp, util) {
     if (l && Math.abs(l.y - p.y) < Math.min(l.altura, p.altura) * .45) l.pedacos.push(p);
     else linhas.push({ y: p.y, altura: p.altura, pedacos: [p] });
   }
+  // O vão entre os pedaços vira espaços: sem isso, débito e crédito em colunas separadas ficariam iguais no texto
+  const letra = pedacos.reduce((s, p) => s + p.fim - p.x, 0) / (pedacos.reduce((s, p) => s + p.texto.length, 0) || 1) || 1;
+  const juntar = ps => ps.reduce((t, p, i) => t + (i ? " ".repeat(Math.min(90, Math.max(3, Math.round((p.x - ps[i - 1].fim) / letra)))) : "") + p.texto, "");
   const pct = (v, total) => +(v / total * 100).toFixed(2);
   return linhas.map(l => {
     l.pedacos.sort((a, b) => a.x - b.x);
     const x = l.pedacos[0].x, fim = Math.max(...l.pedacos.map(p => p.fim));
-    return { texto: l.pedacos.map(p => p.texto).join("   "), x: pct(x, vp.width), y: pct(l.y - l.altura, vp.height), largura: pct(fim - x, vp.width), altura: pct(l.altura * 1.35, vp.height) };
+    return { texto: juntar(l.pedacos), x: pct(x, vp.width), y: pct(l.y - l.altura, vp.height), largura: pct(fim - x, vp.width), altura: pct(l.altura * 1.35, vp.height) };
   });
 }
 

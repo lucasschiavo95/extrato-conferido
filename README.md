@@ -39,8 +39,8 @@ A demo é para documentos fictícios. O arquivo enviado vai para o Claude pela c
 ## Limites conhecidos
 
 - Os totais só são verificáveis quando o extrato traz saldo inicial e final.
-- Em foto não há texto para comparar, então todo lançamento de foto pede conferência humana.
-- Fatura de cartão é lida, mas sem conferência de saldo.
+- Em foto ou PDF escaneado não há texto para comparar, então o lançamento pede conferência humana. A exceção é o que está sozinho entre dois saldos impressos que batem com a soma.
+- Fatura de cartão só é conferida quando traz o total da fatura anterior e o desta.
 - O OFX não leva a conta escolhida nem os recibos pagos em dinheiro.
 - A leitura real pelo Claude ainda não foi medida. O teste de tela usa uma IA simulada.
 - O OFX passou em um leitor independente, mas não foi importado em nenhum sistema contábil.

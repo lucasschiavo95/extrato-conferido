@@ -64,6 +64,22 @@ export function conferirSaldo(doc, lancs) {
   return { ini, fim, entradas, saidas, calculado, diferenca, fecha: diferenca === null ? null : diferenca === 0 && !quebra, quebra };
 }
 
+// Lançamentos cujo valor o próprio papel prova: sozinhos entre dois saldos impressos que batem com a soma, e com data na ordem.
+// Com dois ou mais entre os saldos não vale, porque a leitura pode ter trocado o valor de um pelo do outro.
+export function provadosPeloSaldo(doc, lancs) {
+  const ini = doc.meta?.saldoInicial ?? null, provados = new Set(), { inicio, fim } = doc.meta || {}; if (ini === null) return provados;
+  let anterior = ini, corrente = ini, desde = 0, data = inicio || "";
+  for (const l of lancs) {
+    if (l.doc !== doc.id) continue;
+    corrente += comSinal(l); desde++;
+    const naOrdem = !!l.data && l.data >= data && (!fim || l.data <= fim); if (l.data) data = l.data;
+    if (l.saldoApos == null) continue;
+    if (desde === 1 && naOrdem && l.valor && anterior !== null && l.saldoApos === corrente) provados.add(l.id);
+    anterior = corrente = l.saldoApos; desde = 0;
+  }
+  return provados;
+}
+
 // Mesmo lançamento no mesmo documento, ou em outro documento que pode ser cópia dele
 function acharRepetidos(docs, lancs) {
   const doc = new Map(docs.map(d => [d.id, d])), grupos = new Map(), repetidos = new Map();
@@ -91,6 +107,7 @@ export function conferir({ docs, lancs, plano }) {
   for (const [r, e] of pares) comprovante.has(e) ? comprovante.get(e).push(r) : comprovante.set(e, [r]);
   const repetidos = acharRepetidos(docs, lancs);
   const saldos = new Map(docs.filter(d => d.tipo === "extrato").map(d => [d.id, conferirSaldo(d, lancs)]));
+  const provados = new Set(docs.filter(d => d.tipo === "extrato" && !d.temTexto).flatMap(d => [...provadosPeloSaldo(d, lancs)]));
   const situacao = new Map();
 
   for (const l of lancs) {
@@ -113,7 +130,7 @@ export function conferir({ docs, lancs, plano }) {
     const divisao = casado ? null : faltaNaDivisao(l, contas);
     if (divisao) anotar("Divisão incompleta", divisao.texto);
     if (l.ilegivel) anotar("Leitura incerta", l.ilegivel);
-    else if (!d.temTexto && !l.manual) anotar("Compare com a foto", "Lido de imagem. Compare data e valor com a foto.");
+    else if (!d.temTexto && !l.manual && !provados.has(l.id)) anotar("Compare com a foto", "Lido de imagem. Compare data e valor com a foto.");
 
     const trava = l.valor == null || !l.data || semConta || !!divisao;
     situacao.set(l.id, { motivos, trava, pendente: trava || (motivos.length > 0 && !l.conferido) });

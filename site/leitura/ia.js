@@ -20,10 +20,10 @@ Regras:
 - Extraia todos os lançamentos, na ordem do documento, inclusive os repetidos. Não crie, some nem corrija valores.
 - Linhas de saldo, limite, total, propaganda e rodapé não são lançamentos.
 - Copie o valor como está escrito, sem sinal. "sentido" é C para dinheiro que entra na empresa e D para dinheiro que sai.
-- Em fatura de cartão, compra é D, pagamento e estorno são C, e "saldo_inicial", "saldo_final" e "saldo_apos" ficam null.
+- Fatura de cartão também é "extrato": compra é D, pagamento e estorno são C. Se estiverem impressos, "saldo_inicial" é o total da fatura anterior e "saldo_final" é o total desta fatura, os dois com D.
 - Se a data vier sem ano, use o ano do período. Se vier em branco, vale a data da linha anterior.
 - "linha" é o número antes da barra na linha em que está o valor. Sem texto numerado, use null.
-- "saldo_apos" só quando houver saldo impresso naquela linha. "saldo_inicial" e "saldo_final" só se estiverem impressos nestas páginas. Saldo devedor leva D.
+- "saldo_apos" é o saldo impresso na linha do lançamento. Se o saldo do dia vier em linha própria, ponha-o no último lançamento antes dele. Sem saldo impresso, use null, nunca calcule. "saldo_inicial" e "saldo_final" só se estiverem impressos nestas páginas. Saldo devedor leva D.
 - "historico" é uma descrição curta e legível em português. "contraparte" é quem recebeu ou pagou.
 - "conta_codigo" é um código do plano de contas abaixo. Dê sempre o melhor palpite.
 - "duvida" explica em uma frase curta por que a conta pode ser outra. Deixe vazia se estiver claro. Pix para pessoa física, valor redondo sem explicação e compra sem descrição merecem dúvida.
@@ -31,7 +31,7 @@ Regras:
 
 Plano de contas:
 ${plano.map(c => `${c.codigo} ${c.nome}`).join("\n")}
-${inicio}${texto ? `\nTexto extraído do arquivo, com linhas numeradas por página. Use-o para copiar valores com exatidão:\n${texto}` : "\nO arquivo não tem texto. Leia pela imagem."}`;
+${inicio}${texto ? `\nTexto extraído do arquivo, com linhas numeradas por página. Use-o para copiar valores com exatidão. O espaço entre as colunas foi mantido:\n${texto}` : "\nO arquivo não tem texto. Leia pela imagem."}`;
 }
 
 // aoAndar(lançamentos já escritos, página em que está)

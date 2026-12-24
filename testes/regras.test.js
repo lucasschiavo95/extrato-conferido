@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { formatar, lerData, lerSaldo, lerSentido, lerValor } from "../site/regras/valores.js";
 import { PLANO_EXEMPLO, aplicarRegras, chaveRegra, contrapartidas, escreverPlano, lerPlano } from "../site/regras/plano.js";
-import { conferir, conferirSaldo, localizar } from "../site/regras/conferencia.js";
+import { conferir, conferirSaldo, localizar, provadosPeloSaldo } from "../site/regras/conferencia.js";
 import { aproveitar, juntarPartes, normalizar } from "../site/regras/resposta.js";
 import { MODELO_PADRAO, emBytes, faltasDoModelo, lerModelo } from "../site/regras/modelo.js";
 import { daParaRepetir, lerPorcento, partesDe, recalcular, repetirDivisao, restoDe } from "../site/regras/divisao.js";
@@ -189,4 +189,23 @@ test("contraste das cores nos dois temas", () => {
     for (const c of ["#ffffff", "#d3e0ee"]) assert.ok(razao(c, cor.topo[tema]) >= 4.5); assert.ok(razao("#9db8d4", cor.topo[tema]) >= 3);
   }
   assert.ok(razao("#14181c", "#a3ceff") >= 4.5, "texto do documento sob o destaque");
+});
+
+test("em extrato escaneado, só sai da lista o que está sozinho entre dois saldos que batem", () => {
+  const d = { ...doc("a", "extrato", { saldoInicial: 10000, saldoFinal: 4000, inicio: "2026-11-01", fim: "2026-11-30" }), temTexto: false };
+  const monte = (...extras) => extras.map((x, i) => lanc("l" + i, "a", { linha: null, valor: 1000, contraparte: "Loja " + i, ...x }));
+  const olhar = (lancs, meta) => { const e = { docs: [{ ...d, meta: { ...d.meta, ...meta } }], lancs, plano }; return lancs.filter(l => curtos(e, l.id).includes("Compare com a foto")).map(l => l.id).join(); };
+  const certos = () => monte({ saldoApos: 9000 }, {}, { valor: 2000, saldoApos: 6000 }, { data: "2026-11-04", valor: 2000, saldoApos: 4000 });
+  assert.equal(olhar(certos()), "l1,l2", "dois entre os saldos podem ter os valores trocados um pelo outro");
+  let t = certos(); t[0].valor = 1001; assert.equal(olhar(t), "l0,l1,l2", "valor que não bate");
+  t = certos(); t[0].sentido = "C"; assert.equal(olhar(t), "l0,l1,l2", "sentido trocado");
+  t = certos(); t[3].data = "2026-11-02"; assert.equal(olhar(t), "l1,l2,l3", "data fora de ordem");
+  t = certos(); t[3].data = "2026-12-02"; assert.equal(olhar(t), "l1,l2,l3", "data fora do período");
+  t = certos(); t[0].ilegivel = "Centavos borrados."; assert.ok(curtos({ docs: [d], lancs: t, plano }, "l0").includes("Leitura incerta"), "a dúvida da leitura continua valendo");
+  assert.equal(olhar(certos(), { saldoInicial: null }), "l0,l1,l2,l3", "sem saldo inicial nada é provado");
+  assert.equal(provadosPeloSaldo(d, []).size, 0);
+});
+test("fatura de cartão fecha com o total anterior e o atual", () => {
+  const f = doc("f", "extrato", { saldoInicial: lerSaldo("1.702,54 D"), saldoFinal: lerSaldo("R$ 85,24 D") });
+  assert.equal(conferirSaldo(f, [lanc("a", "f", { valor: 170254, sentido: "C" }), lanc("b", "f", { valor: 10000 }), lanc("c", "f", { valor: 1476, sentido: "C" })]).fecha, true);
 });
