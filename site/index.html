@@ -99,11 +99,11 @@
 <dialog id="dDados" aria-labelledby="tituloDados">
   <h2 id="tituloDados"></h2>
   <p class="sub">Corrija aqui o que a leitura errou no cabeçalho. O saldo é conferido de novo.</p>
-  <div class="dupla"><div><label for="d-tipo">Tipo</label><select id="d-tipo"><option value="extrato">Extrato bancário</option><option value="recibo">Recibo ou comprovante</option></select></div><div><label for="d-titular">Empresa</label><input id="d-titular"></div></div>
+  <div class="dupla"><div><label for="d-tipo">Tipo</label><select id="d-tipo"><option value="extrato">Extrato bancário</option><option value="fatura">Fatura de cartão</option><option value="recibo">Recibo ou comprovante</option></select></div><div><label for="d-titular">Empresa</label><input id="d-titular"></div></div>
   <div class="dupla" id="soExtrato">
     <div><label for="d-ini">Saldo inicial</label><input id="d-ini" inputmode="text" placeholder="1.234,56 ou -1.234,56"></div><div><label for="d-fim">Saldo final</label><input id="d-fim" inputmode="text" placeholder="1.234,56 ou -1.234,56"></div>
     <div><label for="d-de">Período, de</label><input id="d-de" inputmode="numeric" placeholder="dd/mm/aaaa"></div><div><label for="d-ate">Até</label><input id="d-ate" inputmode="numeric" placeholder="dd/mm/aaaa"></div>
-    <div><label for="d-agencia">Agência</label><input id="d-agencia"></div><div><label for="d-conta">Conta corrente</label><input id="d-conta"></div>
+    <div><label for="d-agencia">Agência</label><input id="d-agencia"></div><div><label for="d-conta">Conta ou cartão</label><input id="d-conta"></div>
     <div class="cheio" id="d-contabil"></div>
   </div>
   <p class="ruim" id="erroDados" role="alert"></p>

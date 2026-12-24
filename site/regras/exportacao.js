@@ -6,14 +6,14 @@ import { MODELO_PADRAO, emBytes, escreverModelo, lerModelo, linhasDoModelo } fro
 import { partesDe } from "./divisao.js";
 import { contarCorrecoes } from "./correcoes.js";
 
-// Partida dobrada: saída debita a conta e credita o banco; entrada faz o contrário. Recibo sem par sai do caixa.
+// Partida dobrada: saída debita a conta e credita o banco; entrada faz o contrário. Compra na fatura credita o cartão a pagar. Recibo sem par sai do caixa.
 // Lançamento dividido vira uma partida por conta.
 export function partidas(estado) {
   const { situacao, pares, comprovante } = conferir(estado), padrao = contrapartidas(estado.plano, estado.contas);
   const doc = new Map(estado.docs.map(d => [d.id, d])), lanc = new Map(estado.lancs.map(l => [l.id, l])), nome = new Map(estado.plano.map(c => [c.codigo, c.nome]));
   return estado.lancs.filter(l => !pares.has(l.id)).flatMap(l => {
     const d = doc.get(l.doc), extrato = d.tipo === "extrato", recibos = [...new Set((comprovante.get(l.id) || []).map(id => doc.get(lanc.get(id).doc).nome))];
-    const contra = extrato ? (nome.has(d.contaContabil) ? d.contaContabil : padrao.banco) : padrao.caixa;
+    const contra = extrato ? (nome.has(d.contaContabil) ? d.contaContabil : d.cartao ? padrao.cartao : padrao.banco) : padrao.caixa;
     return partesDe(l).map(({ conta, valor, sentido }) => ({
       id: l.id, data: l.data, valor, sentido, historico: l.historico, conta, contaNome: nome.get(conta) || "",
       debito: sentido === "D" ? conta : contra, credito: sentido === "D" ? contra : conta,
@@ -62,14 +62,15 @@ export function gerarOFX(estado, doc) {
     return ["<STMTTRN>", `<TRNTYPE>${l.sentido === "C" ? "CREDIT" : "DEBIT"}`, `<DTPOSTED>${data(l.data)}`, `<TRNAMT>${numero(l.sentido === "C" ? l.valor : -l.valor)}`,
       `<FITID>${base}N${n}`, `<MEMO>${limpo(l.historico, 200)}`, "</STMTTRN>"].join("\r\n");
   });
+  const cartao = doc.cartao, [grupo, resposta, extrato] = cartao ? ["CREDITCARDMSGSRSV1", "CCSTMTTRNRS", "CCSTMTRS"] : ["BANKMSGSRSV1", "STMTTRNRS", "STMTRS"];
   const saldo = meta.saldoFinal ?? conferirSaldo(doc, estado.lancs).calculado;
   return ["OFXHEADER:100", "DATA:OFXSGML", "VERSION:102", "SECURITY:NONE", "ENCODING:USASCII", "CHARSET:1252", "COMPRESSION:NONE", "OLDFILEUID:NONE", "NEWFILEUID:NONE", "",
     "<OFX>", "<SIGNONMSGSRSV1><SONRS><STATUS><CODE>0<SEVERITY>INFO</STATUS>", `<DTSERVER>${data(fim)}`, "<LANGUAGE>POR</SONRS></SIGNONMSGSRSV1>",
-    "<BANKMSGSRSV1><STMTTRNRS><TRNUID>1<STATUS><CODE>0<SEVERITY>INFO</STATUS>", "<STMTRS><CURDEF>BRL",
-    `<BANKACCTFROM><BANKID>${limpo(meta.codigoBanco || "000", 9)}<BRANCHID>${limpo(meta.agencia || "0", 22)}<ACCTID>${limpo(meta.conta || "0", 22)}<ACCTTYPE>CHECKING</BANKACCTFROM>`,
+    `<${grupo}><${resposta}><TRNUID>1<STATUS><CODE>0<SEVERITY>INFO</STATUS>`, `<${extrato}><CURDEF>BRL`,
+    cartao ? `<CCACCTFROM><ACCTID>${limpo(meta.conta || "0", 22)}</CCACCTFROM>` : `<BANKACCTFROM><BANKID>${limpo(meta.codigoBanco || "000", 9)}<BRANCHID>${limpo(meta.agencia || "0", 22)}<ACCTID>${limpo(meta.conta || "0", 22)}<ACCTTYPE>CHECKING</BANKACCTFROM>`,
     `<BANKTRANLIST><DTSTART>${data(inicio)}<DTEND>${data(fim)}`, ...itens, "</BANKTRANLIST>",
     ...(saldo == null ? [] : [`<LEDGERBAL><BALAMT>${numero(saldo)}<DTASOF>${data(fim)}</LEDGERBAL>`]),
-    "</STMTRS></STMTTRNRS></BANKMSGSRSV1>", "</OFX>", ""].join("\r\n");
+    `</${extrato}></${resposta}></${grupo}>`, "</OFX>", ""].join("\r\n");
 }
 
 // ---------- ZIP ----------

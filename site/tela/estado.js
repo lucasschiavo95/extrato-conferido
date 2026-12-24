@@ -75,7 +75,7 @@ export function salvarModelo(modelo) { E.modelo = modelo; guardar("localStorage"
 // O que foi salvo pode vir de outra versão da página ou estragado. Fica só o que dá para usar.
 const texto = v => (typeof v === "string" ? v : ""), objeto = v => !!v && typeof v === "object" && !Array.isArray(v);
 function limpar(s) {
-  const docs = s.docs.filter(d => objeto(d) && texto(d.id)).map(d => ({ ...d, nome: texto(d.nome) || "documento", tipo: d.tipo === "extrato" ? "extrato" : "recibo", meta: objeto(d.meta) ? d.meta : {} }));
+  const docs = s.docs.filter(d => objeto(d) && texto(d.id)).map(d => ({ ...d, nome: texto(d.nome) || "documento", tipo: d.tipo === "extrato" ? "extrato" : "recibo", cartao: d.tipo === "extrato" && d.cartao === true, meta: objeto(d.meta) ? d.meta : {} }));
   const ids = new Set(docs.map(d => d.id)), vistos = new Set();
   const lancs = s.lancs.filter(l => objeto(l) && texto(l.id) && ids.has(l.doc) && !vistos.has(l.id) && vistos.add(l.id)).map(({ divisao, ...l }) => ({
     ...l, valor: Number.isSafeInteger(l.valor) ? l.valor : null, data: lerData(l.data), sentido: l.sentido === "C" ? "C" : "D", historico: texto(l.historico) || "Sem histórico", contraparte: texto(l.contraparte), conta: texto(l.conta),

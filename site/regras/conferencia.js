@@ -1,6 +1,6 @@
 // As conferências que não dependem da IA: origem do valor, saldo, repetição e comprovante casado.
-import { diasEntre, formatar, lerValor } from "./valores.js";
-import { chaveRegra } from "./plano.js";
+import { diasEntre, formatar, lerValor, semAcento } from "./valores.js";
+import { chaveRegra, contrapartidas } from "./plano.js";
 import { faltaNaDivisao } from "./divisao.js";
 
 const DIAS_COMPROVANTE = 3;
@@ -30,8 +30,9 @@ export function localizar(lancs, paginas) {
 // Recibo pago pela conta é a mesma despesa que já está no extrato: casa os dois para não lançar em dobro.
 // O que a pessoa ligou à mão ("par") vale mesmo com valor diferente, e um pagamento pode ter vários recibos.
 // Devolve Map de id do recibo para id do lançamento do extrato.
+// O pagamento impresso na fatura do cartão também casa, com a saída que ele fez na conta do banco.
 export function casar(docs, lancs) {
-  const tipo = new Map(docs.map(d => [d.id, d.tipo])), usados = new Set(), pares = new Map();
+  const tipo = new Map(docs.map(d => [d.id, d.tipo])), cartao = new Set(docs.filter(d => d.cartao).map(d => d.id)), usados = new Set(), pares = new Map();
   const doExtrato = lancs.filter(l => tipo.get(l.doc) === "extrato" && l.data);
   for (const r of lancs) {
     const e = r.par && !r.separado && tipo.get(r.doc) === "recibo" && lancs.find(x => x.id === r.par);
@@ -43,6 +44,11 @@ export function casar(docs, lancs) {
       .filter(e => !usados.has(e.id) && e.sentido === r.sentido && e.valor === r.valor && diasEntre(e.data, r.data) <= DIAS_COMPROVANTE)
       .sort((a, b) => diasEntre(a.data, r.data) - diasEntre(b.data, r.data));
     if (melhor) { usados.add(melhor.id); pares.set(r.id, melhor.id); }
+  }
+  for (const p of lancs) {
+    if (!cartao.has(p.doc) || p.sentido !== "C" || p.separado || p.valor == null || !p.data || !/\b(pagamento|pagto|pgto|pag)\b/i.test(semAcento(p.historico))) continue;
+    const [melhor] = doExtrato.filter(e => !cartao.has(e.doc) && !usados.has(e.id) && e.sentido === "D" && e.valor === p.valor && diasEntre(e.data, p.data) <= DIAS_COMPROVANTE).sort((a, b) => diasEntre(a.data, p.data) - diasEntre(b.data, p.data));
+    if (melhor) { usados.add(melhor.id); pares.set(p.id, melhor.id); }
   }
   return pares;
 }
@@ -100,7 +106,7 @@ function acharRepetidos(docs, lancs) {
 
 // Pendências de cada lançamento. "conferido" quer dizer que uma pessoa olhou e aceitou.
 // "trava" é o que ninguém pode aceitar sem corrigir: falta valor, data ou conta.
-export function conferir({ docs, lancs, plano }) {
+export function conferir({ docs, lancs, plano, contas: escolhidas }) {
   const doc = new Map(docs.map(d => [d.id, d])), lanc = new Map(lancs.map(l => [l.id, l]));
   const contas = new Set(plano.map(c => c.codigo));
   const pares = casar(docs, lancs), comprovante = new Map(); // comprovante: id do extrato para os ids dos seus recibos
@@ -124,8 +130,13 @@ export function conferir({ docs, lancs, plano }) {
     if (rep) anotar("Repetido", rep.fora ? `O mesmo lançamento aparece em ${rep.fora}. Pode ser o mesmo documento enviado duas vezes.` : "Há outro lançamento igual no mesmo dia. Pode ser cobrança em dobro.");
     if (semConta) anotar("Sem conta", "Falta escolher a conta.");
     else if (!casado && l.duvida) {
-      const recibos = (comprovante.get(l.id) || []).map(id => lanc.get(id).historico);
+      const recibos = (comprovante.get(l.id) || []).map(id => lanc.get(id)).filter(r => !doc.get(r.doc).cartao).map(r => r.historico);
       anotar("Confirme a conta", recibos.length ? `O extrato não diz o que foi comprado. O comprovante diz: ${recibos.join("; ")}.` : l.duvida);
+    }
+    const fatura = (comprovante.get(l.id) || []).map(id => doc.get(lanc.get(id).doc)).find(x => x.cartao);
+    if (fatura && !semConta) {
+      const certa = contas.has(fatura.contaContabil) ? fatura.contaContabil : contrapartidas(plano, escolhidas).cartao;
+      if (certa && l.conta !== certa) anotar("Pagamento de fatura", `Este valor pagou ${fatura.nome}. A conta costuma ser ${certa}, a do cartão, porque as compras já entram pela fatura.`);
     }
     const divisao = casado ? null : faltaNaDivisao(l, contas);
     if (divisao) anotar("Divisão incompleta", divisao.texto);

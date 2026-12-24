@@ -31,6 +31,7 @@ function claudeSimulado({ documentos }) {
   const sample = async () => {};
   sample.limits = async () => ({ maxPromptBytes: 262144, ...(window.semImagens ? {} : { images: { maxCount: 5, maxInputBytes: 2e7, mediaTypes: ["image/jpeg", "image/png", "image/webp"] } }) });
   const responder = texto => {
+    if (window.fatura) return { tipo: "fatura", titular: "Padaria", conta: "final 7731", saldo_inicial: "3.260,00 D", saldo_final: "40,00 D", lancamentos: [{ pagina: 1, data: "2026-11-04", valor: "3.260,00", sentido: "C", historico: "Pagamento da fatura anterior", conta_codigo: "1.1.02" }, { pagina: 1, data: "2026-11-05", valor: "50,00", sentido: "D", historico: "Combustível", conta_codigo: "4.2.09" }, { pagina: 1, data: "2026-11-06", valor: "10,00", sentido: "C", historico: "Estorno", conta_codigo: "4.2.09" }] };
     if (window.vazio) return { tipo: "recibo", lancamentos: [] };
     if (/não tem texto/.test(texto)) { const l = documentos[2].lancamentos[0]; return { tipo: "recibo", lancamentos: [{ ...l, valor: reais(l.valor), sentido: "saída", conta_codigo: l.conta }] }; }
     const [, de, ate = de] = texto.match(/(?:a página|as páginas) (\d+)(?: a (\d+))?/);
@@ -394,6 +395,14 @@ const cenarios = {
       pdf += `xref\n0 6\n0000000000 65535 f \n${onde.map(n => String(n).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${indice}\n%%EOF`;
       const { abrirArquivo } = await import("./leitura/arquivo.js"); return (await abrirArquivo(new Blob([pdf]), "x.pdf")).paginas[0].linhas.map(l => l.texto); });
     assert.equal(t.length, 2); const [debito, credito] = t.map(x => x.indexOf("100,00")); assert.ok(credito - debito > 8, t.join("|")); assert.deepEqual(t.map(x => x.split(/\s{3,}/).length), [4, 4]);
+    return p;
+  },
+  async "fatura de cartão usa a conta do cartão, e o pagamento conta uma vez só"() {
+    const p = await abrir(); await p.setInputFiles("#arquivo", EXTRATO); await lido(p); await p.evaluate(() => { window.fatura = true; }); await p.setInputFiles("#arquivo", RECIBO); await espera(p, "#abreDados", "Dados da fatura");
+    assert.match(await titulo(p), /A soma fecha com a fatura/); assert.equal(await p.textContent("#abreDados"), "Dados da fatura"); assert.match(await p.textContent("#resumo"), /Fatura anterior.*-3\.260,00.*Esta fatura.*-40,00/); assert.match(await p.textContent("#corpo, tbody"), /Já está no extrato/); await foto(p, "44-fatura");
+    const contas = await p.evaluate(async () => { const { E } = await import("./tela/estado.js"), { partidas } = await import("./regras/exportacao.js"), ps = partidas(E); return [ps.filter(x => x.valor === 326000).length, ps.filter(x => x.valor === 5000 && x.historico === "Combustível").map(x => x.credito)]; }); assert.deepEqual(contas, [1, ["2.1.06"]]);
+    await p.click("#abreDados"); assert.equal(await p.inputValue("#d-tipo"), "fatura"); assert.match(await p.inputValue("#d-banco"), /^2\.1\.06/); await p.selectOption("#d-tipo", "extrato"); assert.match(await p.inputValue("#d-banco"), /^1\.1\.02/); await p.selectOption("#d-tipo", "fatura"); await p.click("#salvaDados"); assert.match(await titulo(p), /fecha com a fatura/);
+    await p.click("#abrePlano"); assert.match(await p.inputValue("#p-cartao"), /^2\.1\.06/); await p.fill("#plano", "1.1.01;Caixa\n1.1.02;Banco\n4.2.09;Outras despesas"); await p.click("#salvaPlano"); await p.evaluate(async () => { (await import("./tela/estado.js")).E.docs.forEach(d => delete d.contaContabil); }); await p.click("#abreExportar"); assert.match(await p.textContent("#alertas"), /conta do cartão a pagar/);
     return p;
   },
   async "sem documentos"() {

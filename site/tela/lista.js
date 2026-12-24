@@ -28,16 +28,16 @@ export function desenharResumo() {
     const e = par && lancPor(pares.get(par.id));
     texto = par ? `${par.par ? "Você ligou à" : "Casou com a"} ${e.sentido === "C" ? "entrada" : "saída"} de ${dataBR(e.data) || "data não lida"}, de R$ ${formatar(e.valor)}. Não será lançado em dobro.` : "Nenhum lançamento de mesmo valor no extrato em até 3 dias. Vai para a planilha pelo caixa.";
   } else {
-    if (s.fecha === null) { titulo = "Sem saldo para comparar"; texto = "Informe o saldo inicial e o final em Dados do extrato para conferir a soma."; }
-    else if (s.fecha) { titulo = "O saldo fecha com o extrato"; tom = "bom"; }
+    if (s.fecha === null) { titulo = "Sem saldo para comparar"; texto = d.cartao ? "Informe o total da fatura anterior e o desta em Dados da fatura, com sinal de menos, para conferir a soma." : "Informe o saldo inicial e o final em Dados do extrato para conferir a soma."; }
+    else if (s.fecha) { titulo = d.cartao ? "A soma fecha com a fatura" : "O saldo fecha com o extrato"; tom = "bom"; }
     else {
       titulo = s.diferenca ? `O saldo não fecha: diferença de R$ ${formatar(Math.abs(s.diferenca))}` : "O total fecha, mas um saldo do meio não"; tom = "ruim";
       if (s.quebra) texto = `A diferença aparece em ${dataBR(lancPor(s.quebra.id).data) || "uma linha sem data"}. O erro está nessa linha ou antes dela.`;
     }
     const num = (sinal, rotulo, v) => `<div><i aria-hidden="true">${sinal}</i><p><small>${rotulo}</small><b>${v === null ? "não consta" : formatar(v)}</b></p></div>`;
-    numeros = `<div class="equacao">${num("", "Saldo inicial", s.ini)}${num("+", "Entradas", s.entradas)}${num("−", "Saídas", s.saidas)}${num(s.fecha === false ? "≠" : "=", "Saldo final", s.fim)}</div>`;
+    numeros = `<div class="equacao">${num("", d.cartao ? "Fatura anterior" : "Saldo inicial", s.ini)}${num("+", "Entradas", s.entradas)}${num("−", "Saídas", s.saidas)}${num(s.fecha === false ? "≠" : "=", d.cartao ? "Esta fatura" : "Saldo final", s.fim)}</div>`;
   }
-  $("resumo").innerHTML = `<div class="titulo"><h2 class="${tom}">${titulo}</h2><button class="leve" id="abreDados">${d.tipo === "extrato" ? "Dados do extrato" : "Dados do recibo"}</button></div>${texto ? `<p class="sub">${esc(texto)}</p>` : ""}${numeros}
+  $("resumo").innerHTML = `<div class="titulo"><h2 class="${tom}">${titulo}</h2><button class="leve" id="abreDados">${d.cartao ? "Dados da fatura" : d.tipo === "extrato" ? "Dados do extrato" : "Dados do recibo"}</button></div>${texto ? `<p class="sub">${esc(texto)}</p>` : ""}${numeros}
   ${total ? `<div class="avanco"><div aria-hidden="true"><span style="width:${conferidos / total * 100}%"></span><span class="neutro" style="width:${semAlerta / total * 100}%"></span><span class="falta" style="width:${pendentes / total * 100}%"></span></div><p>${[pendentes ? plural(pendentes, "pendente", "pendentes") : "Nenhuma pendência", conferidos && plural(conferidos, "conferido", "conferidos"), semAlerta && `${semAlerta} sem alerta`].filter(Boolean).join(", ")}</p></div>` : ""}`;
 }
 
@@ -78,7 +78,7 @@ function editor(l) {
     ${recibos.length && !casado ? `<p class="sub">${recibos.length > 1 ? "Comprovantes" : "Comprovante"}: ${recibos.map((r, i) => `<button class="elo" id="b-comprovante${i || ""}" data-ir="${r.id}">${esc(docPor(r.doc).nome)}</button>`).join(", ")}</p>` : ""}
     ${casado ? `<p class="sub">No extrato: <button class="elo" id="b-comprovante" data-ir="${doPar.id}">${esc(doPar.historico)}</button></p>` : ""}
     ${recibos.length && doPar.valor != null && soma !== doPar.valor ? `<p class="sub">${recibos.length > 1 ? "Os comprovantes somam" : "O comprovante é de"} R$ ${formatar(soma)} e o pagamento é de R$ ${formatar(doPar.valor)}. Diferença de R$ ${formatar(Math.abs(soma - doPar.valor))}.</p>` : ""}
-    <div class="acoes"><button class="forte" id="b-ok">${l.conferido ? "Próxima pendência" : "Está certo"}</button>${casado ? `<button id="b-separar">Não é a mesma compra</button>` : `${podeLigar(l) ? `<button id="b-ligar">Ligar ao extrato</button>` : ""}${l.separado ? `<button id="b-juntar">Procurar no extrato de novo</button>` : ""}`}${casado ? "" : `<button class="leve" id="b-dividir"${l.divisao ? " hidden" : ""}>Dividir em contas</button>`}<button class="leve" id="b-novo">Inserir abaixo</button><button class="leve" id="b-apagar">Apagar</button></div></td></tr>`;
+    <div class="acoes"><button class="forte" id="b-ok">${l.conferido ? "Próxima pendência" : "Está certo"}</button>${casado ? `<button id="b-separar">${docPor(l.doc).cartao ? "Não é o mesmo pagamento" : "Não é a mesma compra"}</button>` : `${podeLigar(l) ? `<button id="b-ligar">Ligar ao extrato</button>` : ""}${l.separado ? `<button id="b-juntar">Procurar no extrato de novo</button>` : ""}`}${casado ? "" : `<button class="leve" id="b-dividir"${l.divisao ? " hidden" : ""}>Dividir em contas</button>`}<button class="leve" id="b-novo">Inserir abaixo</button><button class="leve" id="b-apagar">Apagar</button></div></td></tr>`;
 }
 
 // No fim da lista, depois de passar por todos: marca de uma vez os que não têm alerta. Pendente nunca entra.

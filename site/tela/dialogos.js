@@ -24,7 +24,8 @@ export function abrirExportar() {
     if (saldos.get(d.id).fecha === false) alertas.push(`O saldo de ${esc(d.nome)} não fecha.`);
     const fora = foraDoOFX(E, d); if (fora) alertas.push(`${plural(fora, "lançamento", "lançamentos")} de ${esc(d.nome)} sem data ou valor ${fora === 1 ? "fica" : "ficam"} fora do OFX.`);
   }
-  if (extratos.some(d => !contaPor(d.contaContabil)) && !contas.banco) alertas.push(`Falta dizer qual é a conta do banco. <button class="elo" data-plano>Abrir plano de contas</button>`);
+  if (extratos.some(d => d.cartao && !contaPor(d.contaContabil)) && !contas.cartao) alertas.push(`Falta dizer qual é a conta do cartão a pagar. <button class="elo" data-plano>Abrir plano de contas</button>`);
+  if (extratos.some(d => !d.cartao && !contaPor(d.contaContabil)) && !contas.banco) alertas.push(`Falta dizer qual é a conta do banco. <button class="elo" data-plano>Abrir plano de contas</button>`);
   if (!contas.caixa && E.lancs.some(l => docPor(l.doc).tipo === "recibo" && !pares.has(l.id))) alertas.push(`Falta dizer qual é a conta do caixa. <button class="elo" data-plano>Abrir plano de contas</button>`);
   const semReduzido = faltasDoModelo(partidas(E), E.modelo, E.plano).length;
   if (semReduzido) alertas.push(`${plural(semReduzido, "conta usada está", "contas usadas estão")} sem código reduzido. <button class="elo" data-plano>Abrir plano de contas</button>`);
@@ -70,8 +71,8 @@ let escolhidas = {};
 function desenharContrapartidas() {
   const plano = lerPlano($("plano").value), atual = contrapartidas(plano, escolhidas), achar = c => plano.find(x => x.codigo === c);
   $("planoQtd").textContent = plural(plano.length, "conta reconhecida", "contas reconhecidas");
-  $("contrapartidas").innerHTML = `<div>${htmlSeletor("p-banco", achar(atual.banco), "Conta do banco")}</div><div>${htmlSeletor("p-caixa", achar(atual.caixa), "Conta do caixa")}</div>`;
-  ligarSeletor($("p-banco"), plano, atual.banco, c => { escolhidas.banco = c; }); ligarSeletor($("p-caixa"), plano, atual.caixa, c => { escolhidas.caixa = c; });
+  $("contrapartidas").innerHTML = `<div>${htmlSeletor("p-banco", achar(atual.banco), "Conta do banco")}</div><div>${htmlSeletor("p-caixa", achar(atual.caixa), "Conta do caixa")}</div><div>${htmlSeletor("p-cartao", achar(atual.cartao), "Conta do cartão a pagar")}</div>`;
+  ligarSeletor($("p-banco"), plano, atual.banco, c => { escolhidas.banco = c; }); ligarSeletor($("p-caixa"), plano, atual.caixa, c => { escolhidas.caixa = c; }); ligarSeletor($("p-cartao"), plano, atual.cartao, c => { escolhidas.cartao = c; });
 }
 function desenharRegras() {
   const regras = Object.entries(E.regras);
@@ -95,20 +96,23 @@ let contaDoBanco = "";
 export function abrirDados() {
   const d = docPor(tela.doc), m = d.meta || {}, preencher = (id, v) => { $(id).value = v ?? ""; };
   $("tituloDados").textContent = d.nome; $("erroDados").textContent = "";
-  $("d-tipo").value = d.tipo; preencher("d-titular", m.titular); preencher("d-ini", formatar(m.saldoInicial)); preencher("d-fim", formatar(m.saldoFinal));
+  $("d-tipo").value = d.cartao ? "fatura" : d.tipo; preencher("d-titular", m.titular); preencher("d-ini", formatar(m.saldoInicial)); preencher("d-fim", formatar(m.saldoFinal));
   preencher("d-de", dataBR(m.inicio)); preencher("d-ate", dataBR(m.fim)); preencher("d-agencia", m.agencia); preencher("d-conta", m.conta);
-  contaDoBanco = contaPor(d.contaContabil)?.codigo || contrapartidas(E.plano, E.contas).banco;
-  $("d-contabil").innerHTML = htmlSeletor("d-banco", contaPor(contaDoBanco), "Conta contábil deste banco"); ligarSeletor($("d-banco"), E.plano, contaDoBanco, c => { contaDoBanco = c; });
-  mostrarCamposExtrato(); $("dDados").showModal();
+  desenharContaContabil(contaPor(d.contaContabil)?.codigo); mostrarCamposExtrato(); $("dDados").showModal();
 }
-const mostrarCamposExtrato = () => { $("soExtrato").hidden = $("d-tipo").value !== "extrato"; };
+function desenharContaContabil(escolhida) {
+  const cartao = $("d-tipo").value === "fatura", padrao = contrapartidas(E.plano, E.contas);
+  contaDoBanco = escolhida || (cartao ? padrao.cartao : padrao.banco);
+  $("d-contabil").innerHTML = htmlSeletor("d-banco", contaPor(contaDoBanco), cartao ? "Conta contábil deste cartão" : "Conta contábil deste banco"); ligarSeletor($("d-banco"), E.plano, contaDoBanco, c => { contaDoBanco = c; });
+}
+const mostrarCamposExtrato = () => { $("soExtrato").hidden = $("d-tipo").value === "recibo"; };
 function gravarDados() {
   const ler = (id, f, erro) => { const t = $(id).value.trim(); if (!t) return null; const v = f(t); if (v === null) throw { id, erro }; return v; };
   try {
     const d = docPor(tela.doc), tipo = $("d-tipo").value;
     const novo = { titular: $("d-titular").value.trim(), saldoInicial: ler("d-ini", lerSaldo, "Saldo inicial inválido."), saldoFinal: ler("d-fim", lerSaldo, "Saldo final inválido."), inicio: ler("d-de", lerData, "Data de início inválida."), fim: ler("d-ate", lerData, "Data de fim inválida."), agencia: $("d-agencia").value.trim(), conta: $("d-conta").value.trim() };
     if (novo.inicio && novo.fim && novo.inicio > novo.fim) throw { id: "d-de", erro: "O início vem depois do fim." };
-    mudar(() => { d.tipo = tipo; d.meta = { ...d.meta, ...novo }; d.contaContabil = contaDoBanco; });
+    mudar(() => { d.tipo = tipo === "recibo" ? "recibo" : "extrato"; d.cartao = tipo === "fatura"; d.meta = { ...d.meta, ...novo }; d.contaContabil = contaDoBanco; });
     $("dDados").close(); avisar("Dados atualizados.", { desfazer });
   } catch (e) { if (!e.erro) throw e; $("erroDados").textContent = e.erro; $(e.id).focus(); }
 }
@@ -124,6 +128,6 @@ export function ligarDialogos() {
   $("plano").addEventListener("input", desenharContrapartidas); $("salvaPlano").onclick = gravarPlano;
   $("planoPadrao").onclick = () => { $("plano").value = PLANO_EXEMPLO; escolhidas = {}; desenharContrapartidas(); };
   $("regras").onclick = e => { const k = e.target.dataset.esquecer; if (k) { mudar(() => { delete E.regras[k]; }); desenharRegras(); } };
-  $("d-tipo").onchange = mostrarCamposExtrato; $("salvaDados").onclick = gravarDados;
+  $("d-tipo").onchange = () => { mostrarCamposExtrato(); desenharContaContabil(); }; $("salvaDados").onclick = gravarDados;
   $("dDados").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("input") && !e.defaultPrevented) { e.preventDefault(); gravarDados(); } });
 }

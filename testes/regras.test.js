@@ -68,8 +68,8 @@ test("cupom casa com o extrato e não sai em dobro; recibo em dinheiro sai do ca
 });
 test("banco e caixa vêm do plano do escritório, não do exemplo", () => {
   const meu = lerPlano("10;Caixa geral\n11;Banco Sul\n12;Banco Norte\n50;Despesas\n60;Caixa Econômica conta");
-  assert.deepEqual(contrapartidas(meu), { banco: "11", caixa: "10" }); assert.deepEqual(contrapartidas(meu, { banco: "12", caixa: "zz" }), { banco: "12", caixa: "10" });
-  assert.deepEqual(contrapartidas([{ codigo: "1", nome: "Outra" }]), { banco: "", caixa: "" });
+  assert.deepEqual(contrapartidas(meu), { banco: "11", caixa: "10", cartao: "" }); assert.deepEqual(contrapartidas(meu, { banco: "12", caixa: "zz" }), { banco: "12", caixa: "10", cartao: "" });
+  assert.deepEqual(contrapartidas([{ codigo: "1", nome: "Outra" }]), { banco: "", caixa: "", cartao: "" });
   const e = { docs: [{ ...doc("a", "extrato"), contaContabil: "60" }], plano: meu, lancs: [lanc("1", "a", { conta: "50" })] }; assert.equal(partidas(e)[0].credito, "60");
 });
 test("regra aprendida é aplicada só se a conta ainda existe", () => { const l = lanc("1", "a", { duvida: "?" }), k = chaveRegra(l); aplicarRegras([l], { [k]: "9.9.99" }, plano); assert.equal(l.conta, "4.2.01"); assert.equal(l.duvida, "?"); aplicarRegras([l], { [k]: "4.2.09" }, plano); assert.deepEqual([l.conta, l.duvida, l.regra], ["4.2.09", "", true]); });
@@ -208,4 +208,19 @@ test("em extrato escaneado, só sai da lista o que está sozinho entre dois sald
 test("fatura de cartão fecha com o total anterior e o atual", () => {
   const f = doc("f", "extrato", { saldoInicial: lerSaldo("1.702,54 D"), saldoFinal: lerSaldo("R$ 85,24 D") });
   assert.equal(conferirSaldo(f, [lanc("a", "f", { valor: 170254, sentido: "C" }), lanc("b", "f", { valor: 10000 }), lanc("c", "f", { valor: 1476, sentido: "C" })]).fecha, true);
+});
+
+test("fatura de cartão: compra contra o cartão a pagar, e o pagamento conta uma vez só", () => {
+  for (const [nome, serve] of [["Cartão de crédito a pagar", 1], ["Cartões a pagar", 1], ["Faturas de cartão", 1], ["Cartões a receber", 0], ["Taxa de cartão", 0], ["Vendas no cartão", 0]]) assert.equal(contrapartidas([{ codigo: "9", nome }]).cartao, serve ? "9" : "", nome);
+  const lido = normalizar({ tipo: "fatura", saldo_inicial: "100,00 D", saldo_final: "30,00 D", lancamentos: [] }, doc("f", "x"), () => "n"); assert.deepEqual([lido.tipo, lido.cartao, juntarPartes([lido, lido]).cartao, lido.meta.saldoFinal], ["extrato", true, true, -3000]);
+  const f = { ...doc("f", "extrato", { saldoInicial: -10000, saldoFinal: -3000, conta: "final 7731" }), cartao: true }, b = doc("b", "extrato");
+  const pago = lanc("p", "f", { sentido: "C", valor: 10000, historico: "Pagamento da fatura anterior", contraparte: "", conta: "1.1.02" }), compra = lanc("c", "f", { valor: 5000, conta: "4.2.06" }), estorno = lanc("e", "f", { sentido: "C", valor: 2000, historico: "Estorno de software", conta: "4.2.06" });
+  const saiu = extra => lanc("s", "b", { valor: 10000, historico: "Pagamento de cartão", conta: "2.1.06", data: "2026-11-04", ...extra }), contra = e => partidas(e).map(p => [p.id, p.debito, p.credito].join(" ")).sort();
+  const so = { docs: [f], lancs: [pago, compra, estorno], plano }; assert.equal(conferirSaldo(f, so.lancs).fecha, true);
+  assert.deepEqual(contra(so), ["c 4.2.06 2.1.06", "e 2.1.06 4.2.06", "p 2.1.06 1.1.02"]);
+  const dois = { docs: [f, b], lancs: [pago, compra, estorno, saiu()], plano }; assert.deepEqual(contra(dois), ["c 4.2.06 2.1.06", "e 2.1.06 4.2.06", "s 2.1.06 1.1.02"]); assert.deepEqual(curtos(dois, "s"), []); assert.equal(conferirSaldo(f, dois.lancs).fecha, true);
+  dois.lancs[3] = saiu({ conta: "2.1.01" }); assert.deepEqual(curtos(dois, "s"), ["Pagamento de fatura"]);
+  dois.lancs[3] = saiu({ valor: 2000 }); assert.equal(conferir(dois).pares.size, 0, "estorno não casa com saída do banco");
+  dois.lancs = [{ ...pago, separado: true }, saiu()]; assert.equal(conferir(dois).pares.size, 0);
+  assert.match(gerarOFX(so, f), /<CREDITCARDMSGSRSV1><CCSTMTTRNRS>[^]*<CCACCTFROM><ACCTID>final 7731<\/CCACCTFROM>[^]*<BALAMT>-30\.00[^]*<\/CCSTMTRS><\/CCSTMTTRNRS><\/CREDITCARDMSGSRSV1>/); assert.doesNotMatch(gerarOFX(so, f), /BANKMSGS|CHECKING/); assert.match(gerarOFX(dois, b), /<BANKMSGSRSV1><STMTTRNRS>/);
 });

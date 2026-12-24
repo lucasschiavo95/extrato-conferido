@@ -23,7 +23,7 @@ export function normalizar(resposta, doc, novoId) {
     };
     return { ...lanc, lido: { valor: lanc.valor, data: lanc.data, sentido: lanc.sentido, conta: lanc.conta } }; // para contar as correções depois
   });
-  return { tipo: r.tipo === "extrato" ? "extrato" : "recibo", meta, lancs };
+  return { tipo: r.tipo === "extrato" || r.tipo === "fatura" ? "extrato" : "recibo", cartao: r.tipo === "fatura", meta, lancs }; // fatura é um extrato do cartão
 }
 
 // Resposta cortada no meio: fica com os lançamentos que chegaram inteiros. Devolve null se não houver nenhum.
@@ -49,5 +49,5 @@ export function juntarPartes(partes) {
     if (outra.fim && meta.fim && outra.fim > meta.fim) meta.fim = outra.fim;
   }
   meta.saldoFinal = partes.map(p => p.meta.saldoFinal).filter(v => v != null).at(-1) ?? null;
-  return { tipo: partes[0].tipo, meta, lancs: partes.flatMap(p => p.lancs) };
+  return { tipo: partes[0].tipo, cartao: partes[0].cartao, meta, lancs: partes.flatMap(p => p.lancs) };
 }
