@@ -14,9 +14,9 @@ export function partidas(estado) {
   return estado.lancs.filter(l => !pares.has(l.id)).flatMap(l => {
     const d = doc.get(l.doc), extrato = d.tipo === "extrato", recibos = [...new Set((comprovante.get(l.id) || []).map(id => doc.get(lanc.get(id).doc).nome))];
     const contra = extrato ? (nome.has(d.contaContabil) ? d.contaContabil : padrao.banco) : padrao.caixa;
-    return partesDe(l).map(({ conta, valor }) => ({
-      id: l.id, data: l.data, valor, sentido: l.sentido, historico: l.historico, conta, contaNome: nome.get(conta) || "",
-      debito: l.sentido === "D" ? conta : contra, credito: l.sentido === "D" ? contra : conta,
+    return partesDe(l).map(({ conta, valor, sentido }) => ({
+      id: l.id, data: l.data, valor, sentido, historico: l.historico, conta, contaNome: nome.get(conta) || "",
+      debito: sentido === "D" ? conta : contra, credito: sentido === "D" ? contra : conta,
       comprovante: extrato ? recibos.join(", ") : d.nome,
       situacao: situacao.get(l.id).pendente ? "Pendente" : l.conferido ? "Conferido" : "Sem alerta",
     }));

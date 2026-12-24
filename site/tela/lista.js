@@ -4,13 +4,13 @@ import { E, conferencia, contagem, contaPor, desfazer, docPor, faltaLer, lancPor
 import { mostrarDoc, recolherDoc } from "./documento.js";
 import { leituras } from "./leituras.js";
 import { htmlContas } from "./contas.js";
-import { acrescentarParte, editarParte, focarFalta, htmlDivisao, ligarDivisao, tirarParte } from "./divisao.js";
+import { acrescentarParte, editarParte, focarFalta, htmlDivisao, ligarDivisao, marcarContra, repetir, tirarParte } from "./divisao.js";
 import { abrirLigar, podeLigar } from "./ligar.js";
 import { htmlSeletor, ligarSeletor } from "./seletor.js";
 import { dataBR, formatar, lerData, lerValor, semAcento } from "../regras/valores.js";
 import { chaveRegra } from "../regras/plano.js";
 import { localizar } from "../regras/conferencia.js";
-import { partesDe } from "../regras/divisao.js";
+import { partesDe, recalcular } from "../regras/divisao.js";
 
 // ---------- resumo ----------
 export function desenharResumo() {
@@ -194,7 +194,7 @@ function editar(l, campo, bruto, i) {
     const valor = lerValor(bruto);
     if (valor === null) { avisar("Valor inválido. Escreva como 1.234,56."); return atualizar(); }
     if (valor !== l.valor) mudar(() => {
-      l.valor = valor; l.conferido = false;
+      l.valor = valor; l.conferido = false; recalcular(l);
       const pgs = paginas.get(l.doc); // sem as páginas na memória não dá para comparar com o texto
       if (pgs) { l.linha = null; localizar(E.lancs.filter(x => x.doc === l.doc), pgs); }
     });
@@ -232,7 +232,8 @@ export function ligarLista(abrirExportar) {
   rol.addEventListener("change", e => {
     const campo = e.target.dataset.campo, l = lancPor(tela.sel); if (!campo || !l) return;
     segurando = true; gravado = e.target.id;
-    editar(l, campo, e.target.value, Number(e.target.dataset.i));
+    if (campo === "contra") marcarContra(l, Number(e.target.dataset.i), e.target.checked);
+    else editar(l, campo, e.target.value, Number(e.target.dataset.i));
     if (!ponteiro) setTimeout(soltar);
   });
   rol.addEventListener("click", e => {
@@ -244,7 +245,7 @@ export function ligarLista(abrirExportar) {
     if (l && b?.dataset.tira) return tirarParte(l, Number(b.dataset.tira));
     if (l && b?.dataset.sentido) { if (b.dataset.sentido !== l.sentido) mudar(() => { l.sentido = b.dataset.sentido; l.conferido = false; }); return; }
     if (b?.dataset.ir) return selecionar(b.dataset.ir, { rolar: true, focar: true });
-    const acao = l && { "b-ok": aceitar, "b-novo": () => inserirDepois(l), "b-apagar": () => apagar(l), "b-separar": () => { mudar(() => { l.separado = true; delete l.par; }); avisar("Separado. Vai para a planilha pelo caixa.", { desfazer }); }, "b-ligar": () => abrirLigar(l), "b-dividir": () => acrescentarParte(l), "b-parte": () => acrescentarParte(l), "b-juntar": () => mudar(() => { l.separado = false; }) }[b?.id];
+    const acao = l && { "b-ok": aceitar, "b-novo": () => inserirDepois(l), "b-apagar": () => apagar(l), "b-separar": () => { mudar(() => { l.separado = true; delete l.par; }); avisar("Separado. Vai para a planilha pelo caixa.", { desfazer }); }, "b-ligar": () => abrirLigar(l), "b-dividir": () => acrescentarParte(l), "b-parte": () => acrescentarParte(l), "b-repetir": () => repetir(l), "b-juntar": () => mudar(() => { l.separado = false; }) }[b?.id];
     if (acao) return acao();
     const tr = e.target.closest("tr.l");
     if (tr?.dataset.conta !== undefined) return verConta(tr.dataset.conta);

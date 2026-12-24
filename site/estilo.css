@@ -107,8 +107,8 @@ th:first-child, td:first-child { padding-inline-start: 20px; width: 66px } th:la
 .editor > td { padding: 4px 20px 18px } .editor td > ul { margin: 0 0 12px; padding-inline-start: 18px }
 .form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end; margin-bottom: 10px }
 .form > * { grid-column: span 2 } .form .w3 { grid-column: span 3 } .form .sub { padding-bottom: 10px }
-.divisao { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--linha); border-radius: 8px; background: var(--fundo) } .divisao .elo { margin-top: 10px }
-.parte { display: grid; grid-template-columns: minmax(0, 1fr) 130px 44px; gap: 10px; align-items: end; margin-top: 8px } .parte > button { padding: 0; font-size: 20px }
+.divisao { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--linha); border-radius: 8px; background: var(--fundo) } .elos { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px }
+.parte { display: grid; grid-template-columns: minmax(0, 1fr) 130px 44px; gap: 10px; align-items: end; margin-top: 8px } .parte > button { padding: 0; font-size: 20px } .parte .marcar { grid-column: 1 / -1; min-height: 36px; margin: 0; font-size: 14px } .marcar input { flex: none }
 .grupo th { position: static; background: none; padding: 14px 20px 6px; color: var(--tinta); font-weight: 600; overflow-wrap: anywhere }
 .chip { order: 9; min-height: 38px; background: var(--campo); border-color: transparent; font-weight: 500; max-width: 240px; overflow: hidden; text-overflow: ellipsis }
 .contas .nota { display: inline; margin-inline-end: 8px } .contas .etiqueta { margin-top: 0 }

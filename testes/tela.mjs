@@ -346,6 +346,16 @@ const cenarios = {
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rola de lado"); await p.click("#b-tira-0"); assert.ok(await p.isVisible("#b-dividir")); assert.equal(await p.isVisible(".divisao"), false);
     return p;
   },
+  async "taxa de cartão em porcentagem, repetida nas vendas iguais"() {
+    const p = await abrir(); await p.click("#r-e0-0"); await p.click("#b-dividir"); assert.ok(await p.isChecked("#f-contra-0"), "em entrada já vem como desconto"); await p.keyboard.type("tarifas"); await p.keyboard.press("Enter");
+    await p.waitForFunction(() => document.activeElement.id === "f-vparte-0"); await p.keyboard.type("3,4%"); await tab(p); await espera(p, "#resto", "Valor cheio de 2.400,00 em Receita de vendas"); assert.equal(await p.inputValue("#f-vparte-0"), "81,60"); assert.match(await titulo(p), /fecha com/); await p.waitForTimeout(50); await foto(p, "36-taxa");
+    const frase = await p.textContent("#b-repetir"), n = Number(frase.match(/\d+/)[0]); assert.equal(n, 2, "só as outras vendas no débito: no crédito a taxa é outra"); await p.click("#b-repetir"); assert.match(await aviso(p), new RegExp(`repetida em ${n} lançamento`)); assert.equal(await p.locator("#b-repetir").count(), 0); assert.equal(await p.locator("td.col-c", { hasText: "e mais 1 conta" }).count(), n + 1); assert.equal(await p.locator("tr.l", { hasText: "cartão de crédito" }).filter({ hasText: "e mais 1 conta" }).count(), 0); assert.equal(await pend(p), 8);
+    await p.fill("#f-valor", "4636,80"); await tab(p); await espera(p, "#resto", "4.800,00"); await p.click("#desfazer"); await espera(p, "#resto", "2.400,00");
+    await p.click("#f-contra-0"); await espera(p, "#resto", "e o resto em"); assert.equal(await p.inputValue("#f-vparte-0"), "78,83"); await p.click("#f-contra-0"); await espera(p, "#resto", "2.400,00");
+    await p.fill("#f-vparte-0", "300%"); await tab(p); await espera(p, "#aviso", "Valor inválido"); await espera(p, "#resto", "2.400,00"); await p.click("#desfazer"); await p.click("#desfazer"); await p.click("#desfazer"); assert.equal(await p.locator("td.col-c", { hasText: "e mais 1 conta" }).count(), 1, "desfaz a repetição de uma vez");
+    await p.setViewportSize({ width: 340, height: 740 }); await p.locator(".divisao").scrollIntoViewIfNeeded(); await foto(p, "37-taxa-celular"); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "rola de lado");
+    return p;
+  },
   async "liga um comprovante à mão"() {
     const p = await abrir(); await p.click('[data-doc="e2"]'); assert.match(await titulo(p), /fora do extrato/); await p.click("#r-e2-0"); await p.click("#b-ligar"); assert.match(await p.textContent("#li-qual"), /recibo-forno\.jpg, de 14\/11\/2026, R\$ 350,00/); await foto(p, "32-ligar");
     await p.fill("#li-busca", "marcos"); assert.equal(await p.locator("[data-par]").count(), 1); assert.match(await p.textContent("#li-lista"), /Diferença de R\$ 2\.650,00/); await p.click("[data-par]"); assert.match(await titulo(p), /já está no extrato/); assert.match(await p.textContent("#resumo"), /Você ligou/);

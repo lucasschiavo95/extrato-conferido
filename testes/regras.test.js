@@ -6,7 +6,7 @@ import { PLANO_EXEMPLO, aplicarRegras, chaveRegra, contrapartidas, escreverPlano
 import { conferir, conferirSaldo, localizar } from "../site/regras/conferencia.js";
 import { aproveitar, juntarPartes, normalizar } from "../site/regras/resposta.js";
 import { MODELO_PADRAO, emBytes, faltasDoModelo, lerModelo } from "../site/regras/modelo.js";
-import { partesDe } from "../site/regras/divisao.js";
+import { daParaRepetir, lerPorcento, partesDe, recalcular, repetirDivisao, restoDe } from "../site/regras/divisao.js";
 import { contarCorrecoes, descrever } from "../site/regras/correcoes.js";
 import { foraDoOFX, gerarLancamentos, gerarOFX, gerarTabela, gerarXLSX, nomeBase, partidas, totaisPorConta } from "../site/regras/exportacao.js";
 
@@ -128,6 +128,23 @@ test("divisão que não fecha trava e sai inteira", () => {
     const e = exemplo(), l = e.lancs.find(x => x.valor === 420000); Object.assign(l, { divisao, conferido: true });
     assert.deepEqual(curtos(e, l.id), ["Divisão incompleta"]); assert.equal(conferir(e).situacao.get(l.id).pendente, true); assert.equal(partesDe(l).reduce((t, p) => t + p.valor, 0), 420000);
   }
+});
+test("taxa já descontada: conta principal sobe para o valor cheio e o banco fica com o do extrato", () => {
+  const e = exemplo(), l = e.lancs[0], ofx = gerarOFX(e, e.docs[0]), banco = () => partidas(e).reduce((t, p) => t + (p.debito === "1.1.02" ? p.valor : 0) - (p.credito === "1.1.02" ? p.valor : 0), 0), antes = banco();
+  l.divisao = [{ conta: "4.3.01", pct: 3.4, contra: true, valor: null }]; recalcular(l); assert.equal(l.divisao[0].valor, 8160); assert.equal(restoDe(l), 240000);
+  assert.deepEqual(partidas(e).filter(p => p.id === l.id).map(p => [p.debito, p.credito, p.valor, p.sentido]), [["1.1.02", "3.1.01", 240000, "C"], ["4.3.01", "1.1.02", 8160, "D"]]);
+  assert.equal(banco(), antes); assert.equal(gerarOFX(e, e.docs[0]), ofx); assert.equal(conferirSaldo(e.docs[0], e.lancs).fecha, true); assert.deepEqual(curtos(e, l.id), []);
+  const [ent, sai] = ["entradas", "saidas"].map(k => totaisPorConta(e).reduce((t, c) => t + c[k], 0)); assert.equal(ent - sai, antes - 35000, "o recibo em dinheiro sai do caixa");
+});
+test("boleto com desconto e porcentagens", () => {
+  const e = exemplo(), l = e.lancs.find(x => x.valor === 420000); l.divisao = [{ conta: "3.1.02", valor: 20000, contra: true }]; assert.deepEqual(partesDe(l), [{ conta: "4.2.01", valor: 440000, sentido: "D" }, { conta: "3.1.02", valor: 20000, sentido: "C" }]);
+  assert.deepEqual(["3%", "3,19 %", "2.5%", "0%", "100%", "3", "%", "-3%"].map(lerPorcento), [3, 3.19, 2.5, null, null, null, null, null]);
+  l.divisao = [{ conta: "4.3.02", pct: 2, valor: null }]; recalcular(l); assert.equal(l.divisao[0].valor, 8400); l.divisao = [{ pct: 60, contra: true, valor: 1 }, { pct: 50, contra: true, valor: 1 }]; recalcular(l); assert.equal(l.divisao[0].valor, null);
+  for (let valor = 1; valor < 3000; valor += 7) { const x = { sentido: "C", valor, divisao: [{ conta: "a", pct: 3.19, contra: true }, { conta: "b", pct: 1.5, contra: true }] }; recalcular(x); assert.equal(partesDe(x).reduce((t, p) => t + (p.sentido === "C" ? p.valor : -p.valor), 0), valor); }
+});
+test("divisão em porcentagem se repete, valor fixo não", () => {
+  const a = { valor: 97000, sentido: "C", divisao: [{ conta: "4.3.01", pct: 3, contra: true, valor: 3000 }] }, b = { valor: 48500, sentido: "C" }; assert.ok(daParaRepetir(a)); repetirDivisao(a, b); assert.equal(b.divisao[0].valor, 1500); b.divisao[0].conta = "x"; assert.equal(a.divisao[0].conta, "4.3.01");
+  delete a.divisao[0].pct; assert.equal(daParaRepetir(a), false);
 });
 test("comprovante ligado à mão vale com valor diferente, e um pagamento aceita vários", () => {
   const e = exemplo(), pago = e.lancs.find(x => x.valor === 300000), recibo = e.lancs.at(-1), quantas = partidas(e).length; recibo.par = pago.id;

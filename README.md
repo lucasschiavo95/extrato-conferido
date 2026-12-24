@@ -14,7 +14,7 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 - Gira foto deitada, aceita print colado com Ctrl+V e separa a lista por documento.
 - Aponta o mesmo documento enviado duas vezes e evita lançar em dobro o comprovante que já está no extrato.
 - Liga à mão um comprovante a um pagamento, mesmo com valor diferente, e mostra a diferença.
-- Divide um lançamento em mais de uma conta, como boleto com juros, sem mudar o saldo nem o OFX.
+- Divide um lançamento em mais de uma conta, como boleto com juros ou venda no cartão com a taxa já descontada, em valor ou porcentagem, sem mudar o saldo nem o OFX. A porcentagem pode ser repetida nos lançamentos iguais.
 - Separa o que alguém conferiu do que só não gerou alerta, e permite revisar o restante de uma vez.
 - Aprende a conta escolhida para cada pessoa ou empresa e aceita o plano de contas do escritório.
 - Exporta Excel, OFX e um arquivo de lançamentos em partida dobrada, com colunas, separador, datas, código reduzido e codificação à escolha.
@@ -26,7 +26,6 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 - Integração direta com sistema contábil. O formato do arquivo é configurável, mas ainda não foi importado em nenhum.
 - WhatsApp, cobrança de documentos e nota fiscal eletrônica.
 - Cálculo de imposto ou retenção.
-- Divisão com parte no sentido contrário, como venda no cartão com a taxa já descontada ou boleto com desconto.
 
 ## Cuidado com dados
 
