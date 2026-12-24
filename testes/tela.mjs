@@ -58,7 +58,7 @@ function claudeSimulado({ documentos }) {
     if (window.falhar) throw { code: window.falhar, message: "motivo técnico" };
     const inteira = "```json\n" + JSON.stringify(responder(texto)) + "\n```", bruto = inteira.slice(0, window.limite || 1e9);
     o.onText({ text: bruto.slice(0, 400), delta: bruto.slice(0, 400) });
-    await new Promise((ok, erro) => { const t = setTimeout(ok, window.demora || 60); o.signal.addEventListener("abort", () => { clearTimeout(t); erro({ code: "cancelled", message: "" }); }); });
+    await new Promise((ok, erro) => { const t = setTimeout(ok, window.demora || 60); o.signal.addEventListener("abort", () => { if (window.surdo) return; clearTimeout(t); erro({ code: "cancelled", message: "" }); }); });
     if (bruto !== inteira) throw { code: "invalid_json", message: "cut short", text: bruto };
     return JSON.parse(bruto.slice(bruto.indexOf("{"), bruto.lastIndexOf("}") + 1));
   };
@@ -418,6 +418,12 @@ const cenarios = {
     await p.keyboard.press("Escape"); await espera(p, "#aviso span", "precisa da senha"); assert.equal(await abas(), 3);
     await p.setInputFiles("#arquivo", []); await p.setInputFiles("#arquivo", arquivo); await p.waitForSelector("#dSenha[open]"); await p.fill("#senha", "1234"); await p.click("#fSenha [type=submit]"); await espera(p, "#abas", "senha.pdf"); assert.equal(await p.locator(".pagina").count(), 2);
     assert.equal(await p.evaluate(() => document.querySelector("#senha").value + JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).match(/"1234"|:1234\b/)), "null");
+    return p;
+  },
+  async "parar vale mesmo se o Claude não obedecer"() {
+    const p = await abrir(); await p.evaluate(() => { window.surdo = true; window.demora = 1500; }); await p.setInputFiles("#arquivo", EXTRATO); await p.waitForSelector("[data-parar]"); assert.match(await p.textContent("#abreDados"), /Dados do documento/);
+    await p.click("[data-parar]"); await p.waitForSelector("[data-ler]", { timeout: 1000 }); await p.waitForTimeout(2000); assert.equal(await p.locator("tr.l").count(), 0); assert.equal(await p.locator("#andamento").count(), 0);
+    await p.evaluate(() => { window.surdo = false; window.demora = 0; }); await p.click("[data-ler]"); await lido(p); assert.ok(await p.locator("tr.l").count() > 20);
     return p;
   },
   async "extrato longo que cai no meio continua de onde parou"() {

@@ -46,7 +46,10 @@ ${inicio}${anterior}${texto ? `\nTexto extraído do arquivo, com linhas numerada
 // Se parar no meio, devolve o que já leu com "falha" e a página em que "parou". Só lança erro quando não sobrou nada.
 // "anterior" é uma leitura { tipo, cartao, meta, lancs } que parou, para continuar da página "desde".
 export async function lerComIA(sample, doc, plano, { signal, aoAndar, novoId, desde = 1, anterior = null }) {
-  const limites = await sample.limits().catch(() => null), imagens = Math.min(limites?.images?.maxCount || 0, PAGINAS_POR_VEZ);
+  // Parar vale na hora, mesmo que o claude.ai demore a obedecer. O que chegar depois é ignorado.
+  const parada = new Promise((_, erro) => { const parar = () => erro({ code: "cancelled" }); signal.aborted ? parar() : signal.addEventListener("abort", parar, { once: true }); });
+  const ouParar = promessa => Promise.race([parada, promessa]);
+  const limites = await ouParar(sample.limits().catch(() => null)), imagens = Math.min(limites?.images?.maxCount || 0, PAGINAS_POR_VEZ);
   if (!imagens && !doc.temTexto) throw { code: "images_unavailable" };
   const paginas = doc.paginas.map((p, i) => ({ ...p, n: i + 1 })), porVez = imagens || PAGINAS_POR_VEZ, partes = anterior ? [anterior] : [], fila = [], jaTinha = partes.length;
   for (let i = desde - 1; i < paginas.length; i += porVez) fila.push(paginas.slice(i, i + porVez));
@@ -56,10 +59,10 @@ export async function lerComIA(sample, doc, plano, { signal, aoAndar, novoId, de
     const lote = fila.shift(), antes = partes.reduce((s, p) => s + p.lancs.length, 0);
     aoAndar(antes, lote[0].n);
     try {
-      partes.push(normalizar(await sample.json(pedido(doc, plano, lote, paginas.length, comImagem, contexto(partes)), {
+      partes.push(normalizar(await ouParar(sample.json(pedido(doc, plano, lote, paginas.length, comImagem, contexto(partes)), {
         signal, cache: false, ...(comImagem ? { images: lote.map(p => p.blob) } : {}),
-        onText: ({ text }) => aoAndar(antes + (text.match(/"sentido"/g) || []).length, lote[0].n),
-      }), doc, novoId));
+        onText: ({ text }) => { if (!signal.aborted) aoAndar(antes + (text.match(/"sentido"/g) || []).length, lote[0].n); },
+      })), doc, novoId));
     } catch (e) {
       if (e?.code === "cancelled" && partes.length === jaTinha) throw e;
       // Pede menos, uma vez só: o PDF com texto dispensa a imagem, e a resposta cortada vira uma página por vez

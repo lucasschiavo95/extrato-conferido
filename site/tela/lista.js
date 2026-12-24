@@ -37,7 +37,7 @@ export function desenharResumo() {
     const num = (sinal, rotulo, v) => `<div><i aria-hidden="true">${sinal}</i><p><small>${rotulo}</small><b>${v === null ? "não consta" : formatar(v)}</b></p></div>`;
     numeros = `<div class="equacao">${num("", d.cartao ? "Fatura anterior" : "Saldo inicial", s.ini)}${num("+", "Entradas", s.entradas)}${num("−", "Saídas", s.saidas)}${num(s.fecha === false ? "≠" : "=", d.cartao ? "Esta fatura" : "Saldo final", s.fim)}</div>`;
   }
-  $("resumo").innerHTML = `<div class="titulo"><h2 class="${tom}">${titulo}</h2><button class="leve" id="abreDados">${d.cartao ? "Dados da fatura" : d.tipo === "extrato" ? "Dados do extrato" : "Dados do recibo"}</button></div>${texto ? `<p class="sub">${esc(texto)}</p>` : ""}${numeros}
+  $("resumo").innerHTML = `<div class="titulo"><h2 class="${tom}">${titulo}</h2><button class="leve" id="abreDados">${!d.origem ? "Dados do documento" : d.cartao ? "Dados da fatura" : d.tipo === "extrato" ? "Dados do extrato" : "Dados do recibo"}</button></div>${texto ? `<p class="sub">${esc(texto)}</p>` : ""}${numeros}
   ${total ? `<div class="avanco"><div aria-hidden="true"><span style="width:${conferidos / total * 100}%"></span><span class="neutro" style="width:${semAlerta / total * 100}%"></span><span class="falta" style="width:${pendentes / total * 100}%"></span></div><p>${[pendentes ? plural(pendentes, "pendente", "pendentes") : "Nenhuma pendência", conferidos && plural(conferidos, "conferido", "conferidos"), semAlerta && `${semAlerta} sem alerta`].filter(Boolean).join(", ")}</p></div>` : ""}`;
 }
 
