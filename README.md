@@ -34,7 +34,7 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 
 ## Cores
 
-Cada cor quer dizer uma coisa, sempre junto de um texto: azul é ação e o lançamento aberto, amarelo de marca-texto é o que falta olhar, verde é o que foi conferido ou fecha, vermelho é erro. As mesmas cores pintam as linhas do documento. Ele fica sobre uma mesa escura, e a lista, sobre branco. Só um botão por vez tem a cor cheia: o próximo passo. `testes/regras.test.js` confere o contraste mínimo da WCAG 2.2 nos temas claro e escuro.
+Uma mesa clara com dois papéis em cima: o documento e a lista. Cada cor quer dizer uma coisa, sempre junto de um texto: tinta escura é texto e ação, amarelo de marca-texto é o que falta olhar, verde é o que foi conferido ou fecha, vermelho é erro. As mesmas cores pintam as linhas do documento. Títulos em Space Grotesk, o resto em Inter. Só um botão por vez tem a cor cheia: o próximo passo. `testes/regras.test.js` confere o contraste mínimo da WCAG 2.2 nos temas claro e escuro.
 
 ## Cuidado com dados
 

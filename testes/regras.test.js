@@ -186,8 +186,7 @@ test("contraste das cores nos dois temas", () => {
   const fundos = ["fundo", "claro", "avisoleve", "escolha"], pares = [...fundos.map(f => ["tinta", f, 4.5]), ...["fundo", "claro"].flatMap(f => [["sub", f, 4.5], ["marca", f, 4.5], ["erro", f, 4.5], ["bom", f, 4.5], ["borda", f, 3]]), ["marca", "avisoleve", 4.5], ["sobre", "marca", 4.5], ["noaviso", "aviso", 4.5]];
   for (const tema of [0, 1]) {
     for (const [a, b, minimo] of pares) { const r = razao(cor[a][tema], cor[b][tema]); assert.ok(r >= minimo, `${a} em ${b}, tema ${tema ? "escuro" : "claro"}: ${r.toFixed(2)}, mínimo ${minimo}`); }
-    // A mesa usa sempre as cores do tema escuro
-    for (const [a, minimo] of [["tinta", 4.5], ["sub", 4.5], ["marca", 4.5], ["erro", 4.5], ["bom", 4.5], ["borda", 3]]) assert.ok(razao(cor[a][1], cor.mesa[tema]) >= minimo, `${a} na mesa`);
+    for (const [a, minimo] of [["tinta", 4.5], ["sub", 4.5], ["marca", 4.5], ["erro", 4.5], ["bom", 4.5], ["borda", 3]]) assert.ok(razao(cor[a][tema], cor.mesa[tema]) >= minimo, `${a} na mesa`);
   }
   const papel = [...css.matchAll(/^\.traco.*$/gm)].flatMap(([l]) => l.match(/background: (#\w{6})/g) || []).map(x => x.slice(12)); assert.ok(papel.length >= 6);
   for (const c of papel) assert.ok(razao("#14181c", c) >= 7, `texto do documento sob ${c}`);
