@@ -12,7 +12,7 @@ A página roda como artefato do claude.ai: a leitura e os downloads usam recurso
 - Compara cada valor com o texto do PDF. Valor que não está lá vira pendência.
 - Soma tudo e compara com o saldo inicial, o final e os do meio.
 - Aponta lançamento repetido, data fora do período, conta duvidosa e leitura de foto.
-- Pinta no próprio documento o que está pendente e o que foi conferido. Clicar numa linha dele abre o lançamento, e o lançamento aberto mostra o trecho dele ampliado.
+- Pinta no próprio documento o que está pendente e o que foi conferido. Clicar numa linha dele abre o lançamento, e o lançamento aberto mostra o trecho dele ampliado. Data, valor e histórico só abrem quando o alerta é sobre eles ou a pessoa pede.
 - Em extrato escaneado, permite conferir de uma vez os lançamentos do mesmo dia que só pedem comparação com a foto.
 - Mostra o total por conta, igual ao da planilha, antes de exportar.
 - Abre pelo conteúdo do arquivo: foto salva como PDF, ou PDF salvo como JPG, não atrapalha.

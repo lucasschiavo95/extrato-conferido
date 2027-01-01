@@ -14,7 +14,7 @@ export const E = {
   regras: buscar("localStorage", "ec.regras", {}),
   modelo: lerModelo(buscar("localStorage", "ec.modelo", null)), // formato do arquivo de lançamentos
 };
-export const tela = { doc: null, sel: null, filtro: "todos", busca: "", conta: null }; // conta: mostra só os lançamentos dela
+export const tela = { doc: null, sel: null, filtro: "todos", busca: "", conta: null, detalhes: buscar("localStorage", "ec.detalhes", false) === true }; // conta: mostra só os lançamentos dela
 export const paginas = new Map(); // imagens dos documentos: grandes demais para guardar junto
 
 export const docPor = id => E.docs.find(d => d.id === id);

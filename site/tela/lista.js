@@ -1,5 +1,5 @@
 // A lista de lançamentos: resumo do saldo, filtro, linhas, edição e navegação pelas pendências.
-import { $, avisar, esc, guardar, plural } from "./util.js";
+import { $, avisar, esc, guardar, mostrarEditor, plural } from "./util.js";
 import { E, conferencia, contagem, contaPor, desfazer, docPor, faltaLer, lancPor, mudar, novoId, paginas, atualizar, tela } from "./estado.js";
 import { mostrarDoc, recolherDoc } from "./documento.js";
 import { leituras } from "./leituras.js";
@@ -81,23 +81,33 @@ function aceitarDia(l) {
   proximaPendencia(dia.at(-1).id);
   avisar(`${plural(dia.length, "lançamento", "lançamentos")} de ${dataBR(l.data).slice(0, 5)} ${dia.length === 1 ? "conferido" : "conferidos"}.`, { desfazer });
 }
+const DOS_CAMPOS = new Set(["Sem valor", "Sem data", "Fora do período", "Valor não está no PDF", "Saldo diverge aqui", "Leitura incerta"]);
+function alternarDetalhes() {
+  tela.detalhes = !tela.detalhes; guardar("localStorage", "ec.detalhes", tela.detalhes); atualizar(); mostrarEditor();
+  $(tela.detalhes ? "f-historico" : "b-detalhes")?.focus({ preventScroll: true });
+}
 function editor(l) {
   const { situacao, pares, comprovante } = conferencia(), { motivos } = situacao.get(l.id), casado = pares.has(l.id), doPar = casado ? lancPor(pares.get(l.id)) : l;
   const recibos = (comprovante.get(doPar.id) || []).map(lancPor), soma = recibos.reduce((t, r) => t + (r.valor || 0), 0);
   const dia = doDia(l);
+  const conta = casado ? `<p class="sub campo">A conta fica no lançamento do extrato.</p>` : `<div class="campo">${htmlSeletor("f-conta", contaPor(l.conta))}</div>`;
+  const principal = `<div class="acoes principal"><button class="forte" id="b-ok" title="Atalho: tecla C">${l.conferido ? "Próxima pendência" : "Está certo"}</button>${dia.length > 1 ? `<button id="b-dia">Os ${dia.length} de ${dataBR(l.data).slice(0, 5)} estão certos</button>` : ""}</div>`;
+  // A dúvida costuma ser só a conta. Os outros campos já estão na linha de cima e só abrem quando o alerta é sobre eles ou a pessoa pede.
+  if (motivos.some(m => DOS_CAMPOS.has(m.curto))) tela.campos = l.id; // corrigido o alerta, os campos não fecham na cara de quem está digitando
+  const obrigado = l.manual || tela.campos === l.id, detalhes = obrigado || tela.detalhes, curto = !detalhes && !l.divisao;
   return `<tr class="editor"><td colspan="4">${recorte(l)}${motivos.length ? `<ul>${motivos.map(m => `<li><b>${esc(m.curto)}.</b> ${esc(m.texto)}</li>`).join("")}</ul>` : ""}
-    <div class="form">
-      <div class="w3">${casado ? `<p class="sub">A conta fica no lançamento do extrato.</p>` : htmlSeletor("f-conta", contaPor(l.conta))}</div>
-      <div class="w3"><label for="f-historico">Histórico</label><input id="f-historico" data-campo="historico" value="${esc(l.historico)}"></div>
+    <div class="decisao">${conta}${curto ? principal : ""}</div>
+    ${detalhes ? `<div class="form" id="detalhes">
+      <div class="cheio"><label for="f-historico">Histórico</label><input id="f-historico" data-campo="historico" value="${esc(l.historico)}"></div>
       <div class="meio"><label for="f-data">Data</label><input id="f-data" data-campo="data" inputmode="numeric" placeholder="dd/mm/aaaa" value="${dataBR(l.data)}"></div>
       <div class="meio"><label for="f-valor">Valor</label><input id="f-valor" data-campo="valor" inputmode="decimal" placeholder="0,00" value="${formatar(l.valor)}"></div>
       <div role="group" aria-label="Entrada ou saída" class="seg"><button id="f-saida" data-sentido="D" aria-pressed="${l.sentido === "D"}">Saída</button><button id="f-entrada" data-sentido="C" aria-pressed="${l.sentido === "C"}">Entrada</button></div>
-    </div>
+    </div>` : ""}
     ${casado ? "" : htmlDivisao(l)}
     ${recibos.length && !casado ? `<p class="sub">${recibos.length > 1 ? "Comprovantes" : "Comprovante"}: ${recibos.map((r, i) => `<button class="elo" id="b-comprovante${i || ""}" data-ir="${r.id}">${esc(docPor(r.doc).nome)}</button>`).join(", ")}</p>` : ""}
     ${casado ? `<p class="sub">No extrato: <button class="elo" id="b-comprovante" data-ir="${doPar.id}">${esc(doPar.historico)}</button></p>` : ""}
     ${recibos.length && doPar.valor != null && soma !== doPar.valor ? `<p class="sub">${recibos.length > 1 ? "Os comprovantes somam" : "O comprovante é de"} R$ ${formatar(soma)} e o pagamento é de R$ ${formatar(doPar.valor)}. Diferença de R$ ${formatar(Math.abs(soma - doPar.valor))}.</p>` : ""}
-    <div class="pe"><div class="acoes principal"><button class="forte" id="b-ok" title="Atalho: tecla C">${l.conferido ? "Próxima pendência" : "Está certo"}</button>${dia.length > 1 ? `<button id="b-dia">Os ${dia.length} de ${dataBR(l.data).slice(0, 5)} estão certos</button>` : ""}</div><div class="acoes outras">${casado ? `<button id="b-separar">${docPor(l.doc).cartao ? "Não é o mesmo pagamento" : "Não é a mesma compra"}</button>` : `${podeLigar(l) ? `<button id="b-ligar">Ligar ao extrato</button>` : ""}${l.separado ? `<button id="b-juntar">Procurar no extrato de novo</button>` : ""}`}${casado ? "" : `<button class="leve" id="b-dividir"${l.divisao ? " hidden" : ""}>Dividir em contas</button>`}<button class="leve" id="b-novo">Inserir abaixo</button><button class="leve" id="b-apagar">Apagar</button></div></div></td></tr>`;
+    <div class="pe">${curto ? "" : principal}<div class="acoes outras">${obrigado ? "" : `<button class="leve" id="b-detalhes" aria-expanded="${detalhes}">${detalhes ? "Esconder data, valor e histórico" : "Corrigir data, valor ou histórico"}</button>`}${casado ? `<button id="b-separar">${docPor(l.doc).cartao ? "Não é o mesmo pagamento" : "Não é a mesma compra"}</button>` : `${podeLigar(l) ? `<button id="b-ligar">Ligar ao extrato</button>` : ""}${l.separado ? `<button id="b-juntar">Procurar no extrato de novo</button>` : ""}`}${casado ? "" : `<button class="leve" id="b-dividir"${l.divisao ? " hidden" : ""}>Dividir em contas</button>`}<button class="leve" id="b-novo">Inserir abaixo</button><button class="leve" id="b-apagar">Apagar</button></div></div></td></tr>`;
 }
 
 // No fim da lista, depois de passar por todos: marca de uma vez os que não têm alerta. Pendente nunca entra.
@@ -163,7 +173,7 @@ export function selecionar(id, { rolar = false, focar = false, parado = false } 
   atualizar(); mostrarDoc({ rolar: !parado }); // parado: o clique foi no próprio documento, que não pode fugir do cursor
   if (!l) return;
   if (rolar || !largo()) $("r-" + id)?.scrollIntoView({ block: largo() ? "center" : "start" });
-  if (largo()) document.querySelector("tr.editor")?.scrollIntoView({ block: "nearest" }); // botões à vista
+  mostrarEditor();
   if (focar) $("a-" + id)?.focus({ preventScroll: true });
 }
 export function primeiraPendenciaDe(doc) {
@@ -270,7 +280,7 @@ export function ligarLista(abrirExportar) {
     if (l && b?.dataset.tira) return tirarParte(l, Number(b.dataset.tira));
     if (l && b?.dataset.sentido) { if (b.dataset.sentido !== l.sentido) mudar(() => { l.sentido = b.dataset.sentido; l.conferido = false; }); return; }
     if (b?.dataset.ir) return selecionar(b.dataset.ir, { rolar: true, focar: true });
-    const acao = l && { "b-ok": aceitar, "b-dia": () => aceitarDia(l), "b-novo": () => inserirDepois(l), "b-apagar": () => apagar(l), "b-separar": () => { mudar(() => { l.separado = true; delete l.par; }); avisar("Separado. Vai para a planilha pelo caixa.", { desfazer }); }, "b-ligar": () => abrirLigar(l), "b-dividir": () => acrescentarParte(l), "b-parte": () => acrescentarParte(l), "b-repetir": () => repetir(l), "b-juntar": () => mudar(() => { l.separado = false; }) }[b?.id];
+    const acao = l && { "b-ok": aceitar, "b-detalhes": alternarDetalhes, "b-dia": () => aceitarDia(l), "b-novo": () => inserirDepois(l), "b-apagar": () => apagar(l), "b-separar": () => { mudar(() => { l.separado = true; delete l.par; }); avisar("Separado. Vai para a planilha pelo caixa.", { desfazer }); }, "b-ligar": () => abrirLigar(l), "b-dividir": () => acrescentarParte(l), "b-parte": () => acrescentarParte(l), "b-repetir": () => repetir(l), "b-juntar": () => mudar(() => { l.separado = false; }) }[b?.id];
     if (acao) return acao();
     const tr = e.target.closest("tr.l");
     if (tr?.dataset.conta !== undefined) return verConta(tr.dataset.conta);

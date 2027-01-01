@@ -64,7 +64,7 @@ main.vazia { grid-template-columns: minmax(0, 1fr) } .vazia .lista { display: no
 .abas [aria-pressed=true], .abas [aria-pressed=true]:hover { color-scheme: light; background: #fff; color: var(--tinta); font-weight: 600 }
 .acaoDoc button:not(.forte) { background: none }
 .acaoDoc { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 4px 16px 8px; font-size: 14px }
-.acaoDoc p { flex: 1 1 180px } .acaoDoc small { display: block; font-size: 12px; overflow-wrap: anywhere }
+.acaoDoc p { flex: 1 1 110px } .acaoDoc small { display: block; font-size: 12px; overflow-wrap: anywhere }
 .quadro { flex: 1; min-height: 0; position: relative }
 .papel { --zoom: 1; position: absolute; inset: 0; overflow: auto; padding: 4px 16px 60px; scroll-behavior: smooth }
 .papel:focus-visible { outline-offset: -4px }
@@ -120,9 +120,11 @@ th:first-child, td:first-child { padding-inline-start: 20px; width: 66px } th:la
 .aberto .abre { font-weight: 600 }
 .etiqueta { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 3px; background: var(--aviso); color: var(--noaviso); font-size: 13px; font-weight: 500 }
 .nota { display: block; font-size: 13px; margin-top: 2px } .conta-c { display: none }
-.editor > td { padding: 4px 20px 18px } .editor td > ul { list-style: none; margin: 0 0 12px; padding: 8px 12px; border-radius: 7px; background: var(--avisoleve) } .editor li + li { margin-top: 6px } .editor li b { font-weight: 600 }
+.editor > td { padding: 4px 20px 10px } .editor td > ul { list-style: none; margin: 0 0 12px; padding: 8px 12px; border-radius: 7px; background: var(--avisoleve) } .editor li + li { margin-top: 6px } .editor li b { font-weight: 600 }
+.decisao { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 10px } .decisao .campo { flex: 1 1 240px; max-width: 460px } .decisao .acoes { margin: 0 } .outras { margin-top: 2px; font-size: 14px } .outras .leve:first-child { margin-inline-start: -10px } .pe .principal { margin-top: 6px } .pe .principal + .outras { margin-top: 6px } .pe .principal + .outras .leve:first-child { margin-inline-start: 0 }
 .pe { display: flex; flex-wrap: wrap; gap: 0 8px } .outras { flex: 1 1 auto } .outras #b-novo { margin-inline-start: auto }
-.recorte { max-width: 760px; margin-bottom: 10px; border: 6px solid #fff; border-width: 5px 0; outline: 1px solid var(--linha); border-radius: 2px; background-color: #fff; background-repeat: no-repeat }
+.pe:has(.principal) { display: contents } .pe .principal { position: sticky; bottom: 0; z-index: 2; margin: 0; padding-block: 8px; background: var(--claro) } .pe .principal + .outras { margin-top: 0 } .pe .principal + .outras .leve:first-child { margin-inline-start: -10px }
+.recorte { box-sizing: content-box; max-width: 760px; margin-bottom: 10px; border: 6px solid #fff; border-width: 5px 0; outline: 1px solid var(--linha); border-radius: 2px; background-color: #fff; background-repeat: no-repeat }
 .form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end; margin-bottom: 10px }
 .form > * { grid-column: span 2 } .form .w3 { grid-column: span 3 } .form .sub { padding-bottom: 10px }
 .divisao { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--linha); border-radius: 8px; background: var(--fundo) } .elos { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px }
@@ -177,7 +179,6 @@ pre { margin: 0 0 6px; padding: 10px 12px; overflow-x: auto; background: var(--c
   .papel { padding-bottom: 66px }
   main.vazia { display: grid; min-height: 70vh }
   .aviso { left: 50%; top: 8px; bottom: auto; max-width: calc(100vw - 16px) } /* embaixo fica o botão Está certo */
-  .pe { display: contents } .principal { position: sticky; bottom: 0; z-index: 2; margin: 10px -20px 0; padding: 10px 20px max(10px, env(safe-area-inset-bottom)); background: var(--claro); border-top: 1px solid var(--linha) } .outras { margin-top: 4px }
   .lista, .rol { overflow: visible } th { position: static } .teclas { display: none }
 }
 @media (max-width: 560px) {
@@ -193,7 +194,8 @@ pre { margin: 0 0 6px; padding: 10px 12px; overflow-x: auto; background: var(--c
   .barra .filtro { flex: 1 1 100%; margin: 0; border-bottom: 1px solid var(--linha) } .filtro button { flex: 1 0 auto } .barra #desfazer:disabled { display: none } .barra #proxima { padding: 0 12px }
   .col-c { display: none } .conta-c { display: block }
   th:first-child, td:first-child { padding-inline-start: 16px; width: 58px } th:last-child, td:last-child { padding-inline-end: 16px }
-  .editor > td { padding-inline: 16px } .form > *, .form .w3 { grid-column: span 6 } .form .meio { grid-column: span 3 } .editor .forte, #b-dia { flex: 1 1 auto } .principal { margin-inline: -16px; padding-inline: 16px } .outras #b-novo { margin: 0 } .recorte { display: none }
+  .editor > td { padding-inline: 16px } .form > *, .form .w3 { grid-column: span 6 } .form .meio { grid-column: span 3 } .pe, .decisao { display: contents } .editor .principal { position: sticky; bottom: 0; z-index: 2; margin: 10px -16px 0; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); background: var(--claro); border-top: 1px solid var(--linha); box-shadow: inset 4px 0 var(--marca) } .editor .outras { margin: 4px -10px 0; gap: 0 } .pe .outras .leve:first-child { margin: 0 }
+  .editor .forte, #b-dia { flex: 1 1 auto } .outras #b-novo { margin: 0 } .recorte { display: none }
   .formato { grid-template-columns: minmax(0, 1fr) } .parte { grid-template-columns: minmax(0, 1fr) 104px 40px; gap: 6px } .divisao { padding: 10px }
   .opcao { display: block } .opcao > button { width: 100%; margin-top: 10px }
   .abas { padding-top: 8px } .acaoDoc { padding-block: 4px; flex-wrap: nowrap; font-size: 13px } .acaoDoc p { flex: 1 1 0; line-height: 1.3 } .acaoDoc p:not([role], #andamento) { display: none } .acaoDoc:has([role]) { flex-wrap: wrap } .doc.curto .acaoDoc:has(#andamento) { flex-basis: 100%; padding-inline-end: 16px } .acaoDoc p[role] { flex-basis: 100% } .acaoDoc .leve { margin-inline-start: auto } .acaoDoc button { font-size: 14px; padding: 0 10px; min-height: 40px }
@@ -202,6 +204,16 @@ pre { margin: 0 0 6px; padding: 10px 12px; overflow-x: auto; background: var(--c
 @media (max-width: 370px) { nav button { font-size: 13px; padding: 0 2px } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important } }
 @media (max-width: 360px) { .equacao { display: grid; grid-template-columns: 1fr 1fr } }
+@media (min-width: 941px) and (max-width: 1260px) {
+  header, main { grid-template-columns: minmax(0, 40fr) minmax(0, 60fr) }
+  .equacao { gap: 4px 8px } .equacao div { gap: 8px } .equacao b { font-size: 16px } .equacao small { font-size: 12px } .resumo { grid-template-columns: auto minmax(160px, 1fr); column-gap: 18px } .resumo .equacao + .avanco { min-width: 160px }
+  .filtro button { padding: 0 8px } .filtro { margin-inline-start: -8px } .barra { gap: 6px } .barra #desfazer:disabled { display: none } .barra input { min-width: 70px; flex-basis: 70px } .barra #desfazer { padding: 0 6px } .barra #proxima { padding: 0 12px }
+}
+@media (min-width: 941px) and (max-width: 1100px) {
+  .acaoDoc p:not([role], #andamento) { display: none } /* o topo já diz que é exemplo */
+  .equacao b { font-size: 15px } .resumo { column-gap: 12px } .resumo .equacao + .avanco { font-size: 13px; min-width: 150px }
+}
+@media (min-width: 941px) and (max-height: 720px) { .teclas { display: none } }
 @media (min-width: 941px) and (max-height: 820px) {
   .guia { padding-block: 8px; font-size: 14px } .guia h2, .guia .sub { display: none } .guia ol { grid-column: 1; grid-row: 1; gap: 4px 24px }
   .resumo { padding-block: 10px; row-gap: 4px } .barra { padding-bottom: 8px } td { padding-block: 7px } .teclas { padding-block: 6px }

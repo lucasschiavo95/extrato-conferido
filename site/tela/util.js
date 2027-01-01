@@ -7,7 +7,12 @@ export const guardar = (onde, chave, valor) => { try { window[onde].setItem(chav
 export const buscar = (onde, chave, padrao) => { try { return JSON.parse(window[onde].getItem(chave)) ?? padrao; } catch { return padrao; } };
 
 // Em tela larga a lista rola dentro do painel: depois de o editor crescer, traz os botões de volta
-export const mostrarEditor = () => { if (matchMedia("(min-width:941px)").matches) document.querySelector("tr.editor")?.scrollIntoView({ block: "nearest" }); };
+// Traz o editor inteiro para a tela. Se não couber, quem fica à vista é o começo: o nome do lançamento, o motivo e a conta.
+export function mostrarEditor() {
+  const editor = document.querySelector("tr.editor"); if (!editor || !matchMedia("(min-width:941px)").matches) return;
+  const rol = $("rol"), topo = rol.querySelector("th").getBoundingClientRect().bottom, sobra = editor.getBoundingClientRect().bottom - rol.getBoundingClientRect().bottom, nome = editor.previousElementSibling.getBoundingClientRect().top - topo;
+  if (nome < 0) rol.scrollTop += nome; else if (sobra > 0) rol.scrollTop += Math.min(sobra, nome);
+}
 
 let relogio;
 export function avisar(texto, { desfazer, tempo = desfazer ? 7000 : 4500 } = {}) {

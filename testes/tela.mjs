@@ -68,9 +68,10 @@ function claudeSimulado({ documentos }) {
   window.claude = { use: async n => ({ sample, downloads })[n] ?? null };
 }
 
-async function abrir({ largura = 1440, altura = 900, tema = "light", claude = true, toque = false } = {}) {
+async function abrir({ largura = 1440, altura = 900, tema = "light", claude = true, toque = false, detalhes = false } = {}) {
   const ctx = await navegador.newContext({ viewport: { width: largura, height: altura }, colorScheme: tema, hasTouch: toque });
   const p = await ctx.newPage(); p.erros = [];
+  if (detalhes) await p.addInitScript(() => { try { localStorage.getItem("ec.detalhes") ?? localStorage.setItem("ec.detalhes", "true"); } catch { /* sem armazenamento */ } });
   p.on("pageerror", e => p.erros.push(e.message));
   p.on("console", m => { if (["error", "warning"].includes(m.type()) && !/fonts\.g|ERR_|Failed to load resource/.test(m.text())) p.erros.push(m.text()); });
   if (claude) await p.addInitScript(claudeSimulado, preparada);
@@ -109,7 +110,7 @@ const cenarios = {
     return p;
   },
   async "um clique basta depois de digitar"() {
-    const p = await abrir(); await p.click("#r-e0-13");
+    const p = await abrir({ detalhes: true }); await p.click("#r-e0-13");
     await p.fill("#f-historico", "Vendas de sexta"); await p.click("#b-ok"); assert.match(await p.textContent("#r-e0-13"), /Vendas de sexta.*Conferido/);
     const antes = await pend(p);
     await p.click("#r-e0-10"); await p.fill("#f-valor", "187,4"); await p.click("#b-ok"); assert.equal(await pend(p), antes - 1); assert.match(await titulo(p), /fecha com/);
@@ -138,7 +139,7 @@ const cenarios = {
     return p;
   },
   async "leitura ao vivo pega o erro da IA"() {
-    const p = await abrir(); p.errosEsperados = true; await p.click("[data-ler]"); await lido(p);
+    const p = await abrir({ detalhes: true }); p.errosEsperados = true; await p.click("[data-ler]"); await lido(p);
     assert.match(await titulo(p), /não fecha.*9,00/); assert.equal((await p.evaluate(() => window.pedidos[0])).imagens, 2); assert.match(await p.textContent(".equacao"), /39\.091,63/);
     assert.match(await aberto(p), /Tarifa do pacote/, "cai na primeira pendência do documento lido"); assert.match(await p.textContent(".editor"), /não aparece no texto/); await foto(p, "05-ia-errou");
     await p.fill("#f-valor", "89,90"); await tab(p); await espera(p, "#resumo h2", "fecha com");
@@ -180,7 +181,7 @@ const cenarios = {
     return p;
   },
   async "digitar enquanto outra leitura termina"() {
-    const p = await abrir(); await p.evaluate(() => { window.demora = 900; });
+    const p = await abrir({ detalhes: true }); await p.evaluate(() => { window.demora = 900; });
     await p.click('[data-doc="e2"]'); await p.click("[data-ler]"); await p.click('[data-doc="e0"]'); await p.click("#r-e0-0");
     await p.click("#f-historico"); await p.keyboard.press("End"); await p.keyboard.type(" lote 4417"); await espera(p, "#aviso", "1 lançamento lido");
     assert.match(await p.inputValue("#f-historico"), /lote 4417$/); assert.equal(await p.evaluate(() => document.activeElement.id), "f-historico");
@@ -216,7 +217,7 @@ const cenarios = {
     return p;
   },
   async "recarregar não perde o trabalho"() {
-    const p = await abrir(); await p.click("#b-ok"); await p.reload(); await pronto(p); assert.equal(await pend(p), 7);
+    const p = await abrir({ detalhes: true }); await p.click("#b-ok"); await p.reload(); await pronto(p); assert.equal(await pend(p), 7);
     await p.setInputFiles("#arquivo", EXTRATO); await lido(p); await p.reload(); await p.waitForSelector(".pagina img"); assert.equal(await p.locator("tr.l").count(), 26);
     await p.waitForSelector(".pagina img"); assert.match(await p.locator(".pagina img").first().getAttribute("alt"), /extrato-novembro/); if (await p.locator("tr.aberto").count()) await p.keyboard.press("Escape");
     const antes = await pend(p); await p.click("#a-" + await p.locator("tr.l").first().getAttribute("data-id")); await p.fill("#f-valor", "10,00"); await tab(p); await espera(p, "tr.aberto", "10,00");
@@ -272,7 +273,7 @@ const cenarios = {
     return p;
   },
   async "sem lugar para guardar a imagem, os lançamentos continuam"() {
-    const p = await abrir(); await p.addInitScript(() => { Object.defineProperty(window, "indexedDB", { get() { throw new DOMException("negado", "SecurityError"); } }); });
+    const p = await abrir({ detalhes: true }); await p.addInitScript(() => { Object.defineProperty(window, "indexedDB", { get() { throw new DOMException("negado", "SecurityError"); } }); });
     await p.reload(); await pronto(p); await p.setInputFiles("#arquivo", EXTRATO); await lido(p); await p.reload(); await espera(p, "#papel", "não ficou guardada"); assert.equal(await p.locator("tr.l").count(), 26);
     // sem a imagem, editar um valor não pode acusar todos os outros
     if (await p.locator("tr.aberto").count()) await p.click("tr.aberto .abre");
@@ -328,7 +329,7 @@ const cenarios = {
     return p;
   },
   async "conta as correções feitas na leitura da IA"() {
-    const p = await abrir(); await p.click("#abreExportar"); assert.equal(await p.isVisible("#correcoes"), false, "exemplo pronto não é medição"); await p.keyboard.press("Escape");
+    const p = await abrir({ detalhes: true }); await p.click("#abreExportar"); assert.equal(await p.isVisible("#correcoes"), false, "exemplo pronto não é medição"); await p.keyboard.press("Escape");
     await p.click("[data-ler]"); await lido(p); await p.click("#abreExportar"); assert.match(await p.textContent("#correcoes"), /leu 26 lançamentos\. Nenhuma correção até agora/); await p.keyboard.press("Escape");
     await p.fill("#f-valor", "89,90"); await tab(p); await espera(p, "#resumo h2", "fecha com"); await p.reload(); await pronto(p); await p.click("#abreExportar"); assert.match(await p.textContent("#correcoes"), /25 ficaram sem mudança\. Correções: 1 valor\. Ainda há pendentes/); await foto(p, "25-correcoes");
     return p;
@@ -367,7 +368,7 @@ const cenarios = {
     return p;
   },
   async "taxa de cartão em porcentagem, repetida nas vendas iguais"() {
-    const p = await abrir(); await p.click("#r-e0-0"); await p.click("#b-dividir"); assert.ok(await p.isChecked("#f-contra-0"), "em entrada já vem como desconto"); await p.keyboard.type("tarifas"); await p.keyboard.press("Enter");
+    const p = await abrir({ detalhes: true }); await p.click("#r-e0-0"); await p.click("#b-dividir"); assert.ok(await p.isChecked("#f-contra-0"), "em entrada já vem como desconto"); await p.keyboard.type("tarifas"); await p.keyboard.press("Enter");
     await p.waitForFunction(() => document.activeElement.id === "f-vparte-0"); await p.keyboard.type("3,4%"); await tab(p); await espera(p, "#resto", "Valor cheio de 2.400,00 em Receita de vendas"); assert.equal(await p.inputValue("#f-vparte-0"), "81,60"); assert.match(await titulo(p), /fecha com/); await p.waitForTimeout(50); await foto(p, "36-taxa");
     const frase = await p.textContent("#b-repetir"), n = Number(frase.match(/\d+/)[0]); assert.equal(n, 2, "só as outras vendas no débito: no crédito a taxa é outra"); await p.click("#b-repetir"); assert.match(await aviso(p), new RegExp(`repetida em ${n} lançamento`)); assert.equal(await p.locator("#b-repetir").count(), 0); assert.equal(await p.locator("td.col-c", { hasText: "e mais 1 conta" }).count(), n + 1); assert.equal(await p.locator("tr.l", { hasText: "cartão de crédito" }).filter({ hasText: "e mais 1 conta" }).count(), 0); assert.equal(await pend(p), 8);
     await p.fill("#f-valor", "4636,80"); await tab(p); await espera(p, "#resto", "4.800,00"); await p.click("#desfazer"); await espera(p, "#resto", "2.400,00");
@@ -392,7 +393,7 @@ const cenarios = {
     return p;
   },
   async "sessão estragada não deixa a página em branco"() {
-    const p = await abrir(); const casos = [{ docs: [null, 5], lancs: [null, "x"] }, { docs: [{ id: "a", nome: "a.pdf", tipo: "extrato" }], lancs: [{ id: "1", doc: "a", valor: 1e99, data: 7, divisao: "abc" }, { id: "1", doc: "a" }], sel: "1" }];
+    const p = await abrir({ detalhes: true }); const casos = [{ docs: [null, 5], lancs: [null, "x"] }, { docs: [{ id: "a", nome: "a.pdf", tipo: "extrato" }], lancs: [{ id: "1", doc: "a", valor: 1e99, data: 7, divisao: "abc" }, { id: "1", doc: "a" }], sel: "1" }];
     for (const [i, caso] of casos.entries()) { await p.goto(base + "estilo.css"); await p.evaluate(x => sessionStorage.setItem("ec.sessao", x), JSON.stringify(caso)); await p.goto(base); await p.waitForSelector("tr.l"); assert.equal(await p.locator("tr.l").count(), i ? 1 : 28); }
     assert.match(await aberto(p), /Sem histórico/); assert.match(await p.textContent(".editor"), /Não foi possível ler o valor/); await p.fill("#f-valor", "3%"); await tab(p); await espera(p, "#aviso", "Valor inválido"); await p.waitForFunction(() => document.querySelector("#f-valor").value === "");
     return p;
@@ -449,6 +450,29 @@ const cenarios = {
     assert.match(await titulo(p), /fecha com o extrato/, "no fim, volta ao extrato"); await p.waitForTimeout(300); await foto(p, "53-celular-fim");
     return p;
   },
+  async "em qualquer tamanho, o lançamento aberto mostra nome, motivo e botão"() {
+    for (const [largura, altura] of [[1920, 1080], [1366, 768], [1100, 700], [1024, 640], [820, 1100], [720, 820], [390, 844], [360, 640]]) {
+      const p = await abrir({ largura, altura }); if (largura <= 560) await p.click("#proxima"); await p.waitForTimeout(500);
+      const fora = await p.evaluate(() => { const topo = Math.max(document.querySelector("#doc").getBoundingClientRect().bottom < innerHeight - 50 ? document.querySelector("#doc").getBoundingClientRect().bottom : 0, 0); return ["tr.aberto", ".editor ul", "#f-conta", "#b-ok"].filter(s => { const r = document.querySelector(s).getBoundingClientRect(), no = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top < topo - 1 || r.bottom > innerHeight + 1 || !document.querySelector(s).contains(no) && !no?.contains(document.querySelector(s)); }); });
+      assert.deepEqual(fora, [], `${largura} x ${altura}`); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await foto(p, `55-${largura}`); if (largura !== 360) await p.context().close(); else return p;
+    }
+  },
+  async "data, valor e histórico só abrem quando é preciso"() {
+    const p = await abrir(); assert.equal(await p.locator("#f-valor").count(), 0); await p.click("#b-detalhes"); assert.equal(await p.evaluate(() => document.activeElement.id), "f-historico");
+    await p.click("#b-ok"); assert.ok(await p.isVisible("#f-valor"), "quem abriu continua com eles"); await p.click("#b-detalhes"); assert.equal(await p.locator("#f-valor").count(), 0); assert.equal(await p.evaluate(() => document.activeElement.id), "b-detalhes");
+    await p.click("#b-novo"); assert.equal(await p.evaluate(() => document.activeElement.id), "f-valor", "lançamento novo já abre com os campos"); assert.equal(await p.locator("#b-detalhes").count(), 0);
+    return p;
+  },
+  async "com os campos abertos, o Está certo continua à vista"() {
+    for (const altura of [768, 640]) { const p = await abrir({ detalhes: true, largura: 1366, altura }); await p.waitForTimeout(500);
+      assert.equal(await p.evaluate(() => { const r = document.querySelector("#b-ok").getBoundingClientRect(); return document.elementFromPoint(r.left + 9, r.bottom - 3)?.id; }), "b-ok", `altura ${altura}`); await foto(p, "56-campos-" + altura); if (altura === 640) return p; await p.context().close(); }
+  },
+  async "corrigir o alerta não fecha os campos de quem está digitando"() {
+    const p = await abrir(), id = await p.evaluate(() => document.querySelector("tr.aberto [id^=r-]")?.id || document.querySelector("tr.aberto").id); await p.click("#b-detalhes"); await p.fill("#f-data", "12/10/2026"); await p.keyboard.press("Tab"); await espera(p, ".editor ul", "Fora do período");
+    await p.click("#r-e1-0"); await p.click("#b-detalhes"); assert.equal(await p.locator("#f-data").count(), 0);
+    await p.click("#" + id); assert.ok(await p.isVisible("#f-data"), "alerta de data abre os campos");
+    await p.fill("#f-data", "12/11/2026"); await p.keyboard.press("Tab"); assert.equal(await p.evaluate(() => document.activeElement.id), "f-valor"); return p;
+  },
   async "o Desfazer do aviso só desfaz o que o aviso diz"() {
     const p = await abrir(); await p.click("#f-conta"); await p.keyboard.type("serv"); await p.keyboard.press("Enter"); assert.ok(await p.isVisible("#aviso"));
     await p.click("#b-ok"); assert.equal(await p.isVisible("#aviso"), false, "a ação seguinte aposenta o aviso");
@@ -464,7 +488,7 @@ const cenarios = {
     await p.click("#resumo [data-livres]"); assert.equal(await p.locator("tr.l").count(), 20); return p;
   },
   async "um botão forte por vez, e Exportar só no fim"() {
-    const p = await abrir(), fortes = () => p.evaluate(() => [...document.querySelectorAll("header .forte, .lista .forte")].map(b => b.id).join());
+    const p = await abrir({ detalhes: true }), fortes = () => p.evaluate(() => [...document.querySelectorAll("header .forte, .lista .forte")].map(b => b.id).join());
     assert.equal(await fortes(), "b-ok"); await p.click("tr.aberto"); assert.equal(await fortes(), "proxima");
     for (let i = 0; i < 8; i++) { await p.click("#proxima"); await p.click("#b-ok"); }
     assert.equal(await pend(p), 0); assert.equal(await fortes(), "abreExportar"); await foto(p, "54-fim"); assert.ok(await p.evaluate(() => document.querySelector(".equacao").offsetHeight) < 60, "a conta do saldo fica numa linha");
@@ -486,7 +510,7 @@ const cenarios = {
     return p;
   },
   async "extrato longo que cai no meio continua de onde parou"() {
-    const p = await abrir(); p.errosEsperados = true; const buffer = montarPDF(Array.from({ length: 25 }, (_, i) => [[40, 700, `Lancamento da pagina ${i + 1}`], [480, 700, `${i + 1},00`]]));
+    const p = await abrir({ detalhes: true }); p.errosEsperados = true; const buffer = montarPDF(Array.from({ length: 25 }, (_, i) => [[40, 700, `Lancamento da pagina ${i + 1}`], [480, 700, `${i + 1},00`]]));
     const linhas = () => p.locator("tr.l").count(), pedidos = () => p.evaluate(() => window.pedidos.map(x => x.texto.match(/(?:a página|as páginas) (\d+)/)[1]).join());
     await p.evaluate(() => { window.longo = { cai: 10 }; }); await p.setInputFiles("#arquivo", { name: "longo.pdf", mimeType: "application/pdf", buffer }); await espera(p, "#acaoDoc", "Continuar da página 10");
     assert.equal(await linhas(), 9); assert.equal(await pedidos(), "1,4,7,10"); assert.match(await titulo(p), /incompleta/); assert.match(await p.textContent("#abas"), /incompleto/); assert.equal(await p.locator("#abreExportar.forte").count(), 0, "incompleto não está pronto para exportar"); await foto(p, "46-continuar"); await p.setViewportSize({ width: 390, height: 844 }); await foto(p, "47-continuar-celular"); await p.setViewportSize({ width: 1440, height: 900 });
