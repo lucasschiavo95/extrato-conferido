@@ -31,6 +31,8 @@ function claudeSimulado({ documentos }) {
   const sample = async () => {};
   sample.limits = async () => ({ maxPromptBytes: 262144, ...(window.semImagens ? {} : { images: { maxCount: 5, maxInputBytes: 2e7, mediaTypes: ["image/jpeg", "image/png", "image/webp"] } }) });
   const responder = texto => {
+    if (window.escaneado) return { tipo: "extrato", titular: "Loja", inicio: "2026-11-01", fim: "2026-11-30", saldo_inicial: "1.000,00 C", saldo_final: "400,00 C",
+      lancamentos: [["01", "100,00"], ["01", "150,00"], ["01", "50,00", "Pode ser retirada."], ["01", "75,00", "", "625,00 C"], ["02", "125,00"], ["02", "100,00", "", "400,00 C"]].map(([d, valor, duvida, saldo_apos], i) => ({ pagina: 1, data: "2026-11-" + d, valor, sentido: "D", historico: "Compra " + i, contraparte: "Loja " + i, conta_codigo: "4.2.09", duvida, saldo_apos })) };
     if (window.longo) {
       const [, de, ate = de] = texto.match(/(?:a página|as páginas) (\d+)(?: a (\d+))?/).map(Number), fim = ate || de;
       if (window.longo.cai >= de && window.longo.cai <= fim) throw { code: "rate_limited", message: "muitas" };
@@ -420,6 +422,38 @@ const cenarios = {
     assert.equal(await p.evaluate(() => document.querySelector("#senha").value + JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).match(/"1234"|:1234\b/)), "null");
     return p;
   },
+  async "clicar no documento abre o lançamento, e o papel mostra o estado"() {
+    const p = await abrir(), n = c => p.locator(".traco" + c).count(); await p.click("#fechaGuia");
+    assert.deepEqual([await n(""), await n(".falta"), await n(".feito")], [26, 6, 0]);
+    const topo = () => p.evaluate(() => document.querySelector("#papel").scrollTop); await p.evaluate(() => { document.querySelector("#papel").style.scrollBehavior = "auto"; });
+    await p.locator('.traco[data-lanc="e0-7"]').scrollIntoViewIfNeeded(); await p.waitForTimeout(300); const antes = await topo();
+    await p.click('.traco[data-lanc="e0-7"]'); assert.match(await aberto(p), /Aluguel/); assert.equal(await topo(), antes, "o papel não foge do cursor"); assert.equal(await p.locator('.traco.aberta').getAttribute("data-lanc"), "e0-7");
+    await p.click("#b-ok"); assert.deepEqual([await n(".falta"), await n(".feito")], [6, 1]); await foto(p, "48-papel"); await p.click("#desfazer"); assert.equal(await n(".feito"), 0);
+    await p.click('[data-doc="e1"]'); assert.equal(await n(""), 0, "foto não tem linhas");
+    return p;
+  },
+  async "no celular, o lançamento aberto cabe com o botão Está certo"() {
+    const p = await abrir({ largura: 390, altura: 844 }); await p.click("#r-e0-7"); await p.waitForTimeout(400);
+    const [papel, linha, fim] = await p.evaluate(() => [document.querySelector("#doc").getBoundingClientRect().bottom, document.querySelector("tr.aberto").getBoundingClientRect().top, document.querySelector("#b-ok").getBoundingClientRect().bottom]);
+    assert.ok(linha >= papel - 1 && fim <= 844, `papel até ${papel}, linha em ${linha}, botão até ${fim}`); await foto(p, "50-celular-aberto");
+    return p;
+  },
+  async "um botão forte por vez, e Exportar só no fim"() {
+    const p = await abrir(), fortes = () => p.evaluate(() => [...document.querySelectorAll("header .forte, .lista .forte")].map(b => b.id).join());
+    assert.equal(await fortes(), "b-ok"); await p.click("tr.aberto"); assert.equal(await fortes(), "proxima");
+    for (let i = 0; i < 8; i++) { await p.click("#proxima"); await p.click("#b-ok"); }
+    assert.equal(await pend(p), 0); assert.equal(await fortes(), "abreExportar");
+    await p.click("#r-e0-7"); await p.fill("#f-valor", "4.300,00"); await tab(p); await espera(p, "#resumo h2", "não fecha"); assert.doesNotMatch(await fortes(), /abreExportar/);
+    return p;
+  },
+  async "extrato escaneado confere o dia de uma vez"() {
+    const p = await abrir(); await p.evaluate(() => { window.escaneado = true; }); await p.setInputFiles("#arquivo", dificeis + "scan-ccitt.pdf"); await lido(p); assert.equal(await pend(p), 6);
+    assert.equal(await p.textContent("#b-dia"), "Os 3 de 01/11 estão certos"); await foto(p, "49-dia"); await p.click("#b-dia");
+    assert.match(await aviso(p), /3 lançamentos de 01\/11 conferidos/); assert.equal(await pend(p), 3); assert.match(await aberto(p), /Compra 4/);
+    await p.click("tr.l >> nth=2"); assert.match(await p.textContent(".editor"), /Pode ser retirada/, "quem tem dúvida de conta continua pendente"); assert.equal(await p.locator("#b-dia").count(), 0);
+    await p.click("#desfazer"); assert.equal(await pend(p), 6);
+    return p;
+  },
   async "parar vale mesmo se o Claude não obedecer"() {
     const p = await abrir(); await p.evaluate(() => { window.surdo = true; window.demora = 1500; }); await p.setInputFiles("#arquivo", EXTRATO); await p.waitForSelector("[data-parar]"); assert.match(await p.textContent("#abreDados"), /Dados do documento/);
     await p.click("[data-parar]"); await p.waitForSelector("[data-ler]", { timeout: 1000 }); await p.waitForTimeout(2000); assert.equal(await p.locator("tr.l").count(), 0); assert.equal(await p.locator("#andamento").count(), 0);
@@ -430,7 +464,7 @@ const cenarios = {
     const p = await abrir(); p.errosEsperados = true; const buffer = montarPDF(Array.from({ length: 25 }, (_, i) => [[40, 700, `Lancamento da pagina ${i + 1}`], [480, 700, `${i + 1},00`]]));
     const linhas = () => p.locator("tr.l").count(), pedidos = () => p.evaluate(() => window.pedidos.map(x => x.texto.match(/(?:a página|as páginas) (\d+)/)[1]).join());
     await p.evaluate(() => { window.longo = { cai: 10 }; }); await p.setInputFiles("#arquivo", { name: "longo.pdf", mimeType: "application/pdf", buffer }); await espera(p, "#acaoDoc", "Continuar da página 10");
-    assert.equal(await linhas(), 9); assert.equal(await pedidos(), "1,4,7,10"); assert.match(await titulo(p), /incompleta/); assert.match(await p.textContent("#abas"), /incompleto/); await foto(p, "46-continuar"); await p.setViewportSize({ width: 390, height: 844 }); await foto(p, "47-continuar-celular"); await p.setViewportSize({ width: 1440, height: 900 });
+    assert.equal(await linhas(), 9); assert.equal(await pedidos(), "1,4,7,10"); assert.match(await titulo(p), /incompleta/); assert.match(await p.textContent("#abas"), /incompleto/); assert.equal(await p.locator("#abreExportar.forte").count(), 0, "incompleto não está pronto para exportar"); await foto(p, "46-continuar"); await p.setViewportSize({ width: 390, height: 844 }); await foto(p, "47-continuar-celular"); await p.setViewportSize({ width: 1440, height: 900 });
     await p.click("#a-" + await p.evaluate(async () => (await import("./tela/estado.js")).E.lancs[4].id)); await p.fill("#f-historico", "Corrigido por mim"); await tab(p); await espera(p, "tbody", "Corrigido por mim");
     await p.reload(); await espera(p, "#acaoDoc", "Continuar da página 10"); await p.evaluate(() => { window.longo = { cai: 16 }; }); await p.click("[data-continuar]"); await espera(p, "#acaoDoc", "Continuar da página 16"); assert.equal(await linhas(), 15); assert.equal(await pedidos(), "10,13,16");
     assert.match(await p.evaluate(() => window.pedidos[0].texto), /Já lido nas páginas anteriores.*um extrato, período de 2026-11-01 a 2026-11-30, último lançamento em 2026-11-09/);

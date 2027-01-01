@@ -1,7 +1,7 @@
 // Início: liga as partes, recebe arquivos e carrega o exemplo.
 import { $, avisar, buscar, calar, guardar, plural } from "./util.js";
-import { E, aoMudar, atualizar, conferencia, desfazer, docPor, ehExemplo, lancPor, mudar, novoId, paginas, podeDesfazer, restaurar, tela } from "./estado.js";
-import { desenharAbas, ligarDocumento, mostrarDoc, recolherDoc } from "./documento.js";
+import { E, aoMudar, atualizar, conferencia, contagem, desfazer, docPor, ehExemplo, faltaLer, lancPor, mudar, novoId, paginas, podeDesfazer, restaurar, tela } from "./estado.js";
+import { desenharAbas, ligarDocumento, mostrarDoc, pintar, recolherDoc } from "./documento.js";
 import { desenharLista, desenharResumo, irParaDocumento, ligarLista, limparBusca, proximaPendencia, selecionar } from "./lista.js";
 import { abrirDados, abrirExportar, definirDownloads, ligarDialogos, pedirSenha } from "./dialogos.js";
 import { ligarLigar } from "./ligar.js";
@@ -19,7 +19,10 @@ aoMudar(() => {
   const titular = E.docs.find(d => d.meta?.titular)?.meta.titular;
   $("cliente").textContent = comExemplo ? `Exemplo fictício${E.docs.some(d => d.origem === "exemplo") ? ", com leitura preparada" : ""}` : titular || "Use documentos fictícios ou autorizados";
   document.querySelector("main").classList.toggle("vazia", !E.docs.length);
-  desenharAbas(); desenharResumo(); desenharLista();
+  // Um botão forte por vez: o próximo passo de verdade
+  const { pendentes } = contagem(), { saldos } = conferencia(), pronto = E.lancs.length && !pendentes && !leituras.size && E.docs.every(d => !faltaLer(d) && !erros.has(d.id) && saldos.get(d.id)?.fecha !== false);
+  $("abreExportar").classList.toggle("forte", !!pronto); $("proxima").classList.toggle("forte", !!pendentes && !tela.sel);
+  desenharAbas(); desenharResumo(); desenharLista(); pintar();
 });
 
 // ---------- arquivos ----------
@@ -124,7 +127,7 @@ $("fechaGuia").onclick = () => { mostrarGuia(false); $("abreGuia").focus(); };
 $("guiaPendentes").onclick = () => proximaPendencia(null);
 $("abas").onclick = e => { const id = e.target.closest("[data-doc]")?.dataset.doc; if (id) { tela.doc = id; if (lancPor(tela.sel)?.doc !== id) tela.sel = null; recolherDoc(false); atualizar(); mostrarDoc(); irParaDocumento(id); } };
 $("acaoDoc").onclick = e => { const b = e.target.closest("button")?.dataset; if (!b) return; if ("ler" in b) ler(tela.doc); if ("continuar" in b) ler(tela.doc, true); if ("parar" in b) parar(tela.doc); if ("completei" in b) mudar(() => { docPor(tela.doc).incompleta = null; }); if ("tirar" in b) remover(tela.doc); };
-$("papel").addEventListener("click", e => { const b = e.target.closest("button")?.dataset; if (!b) return; if ("enviar" in b) $("arquivo").click(); if ("exemplo" in b) abrirExemplo(); });
+$("papel").addEventListener("click", e => { const lanc = e.target.dataset?.lanc; if (lanc) return selecionar(lanc, { rolar: true, parado: true }); const b = e.target.closest("button")?.dataset; if (!b) return; if ("enviar" in b) $("arquivo").click(); if ("exemplo" in b) abrirExemplo(); });
 
 addEventListener("paste", e => {
   const f = [...(e.clipboardData?.files || [])]; if (!f.length || document.querySelector("dialog[open]")) return;

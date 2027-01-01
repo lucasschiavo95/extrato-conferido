@@ -41,7 +41,23 @@ export function mostrarDoc({ rolar = true } = {}) {
   }
   papel.style.setProperty("--zoom", ZOOMS[zoom]);
   $("zoomValor").textContent = `${ZOOMS[zoom] * 100}%`; $("menos").disabled = !zoom; $("mais").disabled = zoom === ZOOMS.length - 1;
-  destacar(papel, pgs, rolar);
+  pintar(); destacar(papel, pgs, rolar);
+}
+
+const ondeFica = ({ x, y, largura, altura }) => `left:${x - 1}%;top:${y - .25}%;width:${largura + 2}%;height:${altura + .5}%`;
+
+// Pinta no papel o estado de cada lançamento. Clicar numa linha abre o lançamento dela (o teclado faz o mesmo pela lista).
+export function pintar() {
+  const papel = $("papel"), pgs = paginas.get(tela.doc); papel.querySelectorAll(".traco").forEach(t => t.remove());
+  if (!pgs || noPapel !== pgs) return;
+  const { situacao } = conferencia();
+  for (const l of E.lancs) {
+    const linha = l.doc === tela.doc && pgs[l.pagina - 1]?.linhas?.[l.linha - 1]; if (!linha) continue;
+    const t = document.createElement("div"), falta = situacao.get(l.id).pendente;
+    t.className = `traco${falta ? " falta" : l.conferido ? " feito" : ""}${l.id === tela.sel ? " aberta" : ""}`; t.dataset.lanc = l.id; t.style.cssText = ondeFica(linha);
+    t.title = `${l.historico}: ${falta ? "pendente" : l.conferido ? "conferido" : "sem alerta"}`;
+    papel.querySelector(`[data-p="${l.pagina}"]`).append(t);
+  }
 }
 
 function destacar(papel, pgs, rolar) {
@@ -51,7 +67,7 @@ function destacar(papel, pgs, rolar) {
   const linha = pgs[l.pagina - 1]?.linhas?.[l.linha - 1];
   if (linha) {
     const r = document.createElement("div"); r.className = "risco";
-    r.style.cssText = `left:${linha.x - 1}%;top:${linha.y - .25}%;width:${linha.largura + 2}%;height:${linha.altura + .5}%`;
+    r.style.cssText = ondeFica(linha);
     pagina.append(r);
   }
   if (!rolar) return;

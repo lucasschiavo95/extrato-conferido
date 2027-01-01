@@ -54,31 +54,43 @@ function visiveis() {
     return semAcento([l.historico, l.contraparte, ...partesDe(l).flatMap(p => [p.conta, contaPor(p.conta)?.nome]), formatar(l.valor), dataBR(l.data), docPor(l.doc).nome].join(" ")).toLowerCase().includes(termo);
   });
 }
-function linha(l) {
+function linha(l, mesma) {
   const { situacao, pares } = conferencia(), { motivos, pendente } = situacao.get(l.id), aberto = l.id === tela.sel, outras = l.divisao?.length || 0;
   const conta = pares.has(l.id) ? "Já está no extrato" : (contaPor(l.conta)?.nome || "Sem conta") + (outras ? ` e mais ${plural(outras, "conta", "contas")}` : "");
   const nesta = outras && tela.conta !== null ? `<span class="nota">${formatar(partesDe(l).filter(p => p.conta === tela.conta).reduce((t, p) => t + p.valor, 0))} nesta conta</span>` : "";
   const sinal = pendente ? `<span class="etiqueta">${esc(motivos[0].curto)}${motivos.length > 1 ? ` e mais ${motivos.length - 1}` : ""}</span>` : l.conferido ? `<span class="nota bom">✓ Conferido</span>` : l.regra ? `<span class="nota">Conta aprendida</span>` : "";
-  return `<tr class="l${aberto ? " aberto" : ""}" id="r-${l.id}" data-id="${l.id}"><td>${l.data ? `${l.data.slice(8)}/${l.data.slice(5, 7)}` : "?"}</td>
+  return `<tr class="l${aberto ? " aberto" : ""}${l.conferido && !pendente && !aberto ? " feito" : ""}${mesma ? " mesma" : ""}" id="r-${l.id}" data-id="${l.id}"><td>${l.data ? `${l.data.slice(8)}/${l.data.slice(5, 7)}` : "?"}</td>
     <td><button class="abre" id="a-${l.id}" aria-expanded="${aberto}">${esc(l.historico)}</button><span class="nota conta-c">${esc(conta)}</span>${nesta}${sinal}</td>
     <td class="col-c">${esc(conta)}</td><td class="v${l.sentido === "C" ? " entrada" : ""}">${l.sentido === "C" ? "+" : "−"} ${l.valor == null ? "?" : formatar(l.valor)}</td></tr>${aberto ? editor(l) : ""}`;
+}
+// Em extrato escaneado, quem compara com a foto compara o dia inteiro. Só entra o que não tem outro alerta.
+function doDia(l) {
+  const { situacao } = conferencia(), soFoto = x => { const { pendente, motivos } = situacao.get(x.id); return pendente && motivos.length === 1 && motivos[0].curto === "Compare com a foto"; };
+  return l.data && soFoto(l) ? E.lancs.filter(x => x.doc === l.doc && x.data === l.data && soFoto(x)) : [];
+}
+function aceitarDia(l) {
+  const dia = doDia(l); if (!dia.length) return;
+  mudar(() => { for (const x of dia) x.conferido = true; });
+  proximaPendencia(dia.at(-1).id);
+  avisar(`${plural(dia.length, "lançamento", "lançamentos")} de ${dataBR(l.data).slice(0, 5)} ${dia.length === 1 ? "conferido" : "conferidos"}.`, { desfazer });
 }
 function editor(l) {
   const { situacao, pares, comprovante } = conferencia(), { motivos } = situacao.get(l.id), casado = pares.has(l.id), doPar = casado ? lancPor(pares.get(l.id)) : l;
   const recibos = (comprovante.get(doPar.id) || []).map(lancPor), soma = recibos.reduce((t, r) => t + (r.valor || 0), 0);
-  return `<tr class="editor"><td colspan="4">${motivos.length ? `<ul>${motivos.map(m => `<li>${esc(m.texto)}</li>`).join("")}</ul>` : ""}
+  const dia = doDia(l);
+  return `<tr class="editor"><td colspan="4">${motivos.length ? `<ul>${motivos.map(m => `<li><b>${esc(m.curto)}.</b> ${esc(m.texto)}</li>`).join("")}</ul>` : ""}
     <div class="form">
+      <div class="w3">${casado ? `<p class="sub">A conta fica no lançamento do extrato.</p>` : htmlSeletor("f-conta", contaPor(l.conta))}</div>
+      <div class="w3"><label for="f-historico">Histórico</label><input id="f-historico" data-campo="historico" value="${esc(l.historico)}"></div>
       <div class="meio"><label for="f-data">Data</label><input id="f-data" data-campo="data" inputmode="numeric" placeholder="dd/mm/aaaa" value="${dataBR(l.data)}"></div>
       <div class="meio"><label for="f-valor">Valor</label><input id="f-valor" data-campo="valor" inputmode="decimal" placeholder="0,00" value="${formatar(l.valor)}"></div>
       <div role="group" aria-label="Entrada ou saída" class="seg"><button id="f-saida" data-sentido="D" aria-pressed="${l.sentido === "D"}">Saída</button><button id="f-entrada" data-sentido="C" aria-pressed="${l.sentido === "C"}">Entrada</button></div>
-      <div class="w3"><label for="f-historico">Histórico</label><input id="f-historico" data-campo="historico" value="${esc(l.historico)}"></div>
-      <div class="w3">${casado ? `<p class="sub">A conta fica no lançamento do extrato.</p>` : htmlSeletor("f-conta", contaPor(l.conta))}</div>
     </div>
     ${casado ? "" : htmlDivisao(l)}
     ${recibos.length && !casado ? `<p class="sub">${recibos.length > 1 ? "Comprovantes" : "Comprovante"}: ${recibos.map((r, i) => `<button class="elo" id="b-comprovante${i || ""}" data-ir="${r.id}">${esc(docPor(r.doc).nome)}</button>`).join(", ")}</p>` : ""}
     ${casado ? `<p class="sub">No extrato: <button class="elo" id="b-comprovante" data-ir="${doPar.id}">${esc(doPar.historico)}</button></p>` : ""}
     ${recibos.length && doPar.valor != null && soma !== doPar.valor ? `<p class="sub">${recibos.length > 1 ? "Os comprovantes somam" : "O comprovante é de"} R$ ${formatar(soma)} e o pagamento é de R$ ${formatar(doPar.valor)}. Diferença de R$ ${formatar(Math.abs(soma - doPar.valor))}.</p>` : ""}
-    <div class="acoes"><button class="forte" id="b-ok">${l.conferido ? "Próxima pendência" : "Está certo"}</button>${casado ? `<button id="b-separar">${docPor(l.doc).cartao ? "Não é o mesmo pagamento" : "Não é a mesma compra"}</button>` : `${podeLigar(l) ? `<button id="b-ligar">Ligar ao extrato</button>` : ""}${l.separado ? `<button id="b-juntar">Procurar no extrato de novo</button>` : ""}`}${casado ? "" : `<button class="leve" id="b-dividir"${l.divisao ? " hidden" : ""}>Dividir em contas</button>`}<button class="leve" id="b-novo">Inserir abaixo</button><button class="leve" id="b-apagar">Apagar</button></div></td></tr>`;
+    <div class="acoes"><button class="forte" id="b-ok">${l.conferido ? "Próxima pendência" : "Está certo"}</button>${dia.length > 1 ? `<button id="b-dia">Os ${dia.length} de ${dataBR(l.data).slice(0, 5)} estão certos</button>` : ""}${casado ? `<button id="b-separar">${docPor(l.doc).cartao ? "Não é o mesmo pagamento" : "Não é a mesma compra"}</button>` : `${podeLigar(l) ? `<button id="b-ligar">Ligar ao extrato</button>` : ""}${l.separado ? `<button id="b-juntar">Procurar no extrato de novo</button>` : ""}`}${casado ? "" : `<button class="leve" id="b-dividir"${l.divisao ? " hidden" : ""}>Dividir em contas</button>`}<button class="leve" id="b-novo">Inserir abaixo</button><button class="leve" id="b-apagar">Apagar</button></div></td></tr>`;
 }
 
 // No fim da lista, depois de passar por todos: marca de uma vez os que não têm alerta. Pendente nunca entra.
@@ -97,8 +109,8 @@ export function revisarLivres() { limparBusca(false); Object.assign(tela, { filt
 function linhas(v) {
   let atual = null;
   const varios = E.docs.length > 1;
-  return v.map(l => {
-    if (!varios || l.doc === atual) return linha(l);
+  return v.map((l, i) => {
+    if (!varios || l.doc === atual) return linha(l, !!l.data && v[i - 1]?.data === l.data);
     atual = l.doc;
     return `<tr class="grupo" id="g-${esc(atual)}"><th colspan="4" scope="rowgroup">${esc(docPor(atual).nome)}</th></tr>${linha(l)}`;
   }).join("");
@@ -136,13 +148,13 @@ export function desenharLista() {
 
 // ---------- navegação ----------
 const largo = () => matchMedia("(min-width:941px)").matches;
-export function selecionar(id, { rolar = false, focar = false } = {}) {
+export function selecionar(id, { rolar = false, focar = false, parado = false } = {}) {
   tela.sel = id;
   const l = lancPor(id); if (l) { tela.doc = l.doc; if (tela.filtro === "contas") tela.filtro = "todos"; }
   recolherDoc(!l);
-  atualizar(); mostrarDoc();
+  atualizar(); mostrarDoc({ rolar: !parado }); // parado: o clique foi no próprio documento, que não pode fugir do cursor
   if (!l) return;
-  if (rolar) $("r-" + id)?.scrollIntoView({ block: largo() ? "center" : "start" });
+  if (rolar || !largo()) $("r-" + id)?.scrollIntoView({ block: largo() ? "center" : "start" });
   if (largo()) document.querySelector("tr.editor")?.scrollIntoView({ block: "nearest" }); // botões à vista
   if (focar) $("a-" + id)?.focus({ preventScroll: true });
 }
@@ -245,7 +257,7 @@ export function ligarLista(abrirExportar) {
     if (l && b?.dataset.tira) return tirarParte(l, Number(b.dataset.tira));
     if (l && b?.dataset.sentido) { if (b.dataset.sentido !== l.sentido) mudar(() => { l.sentido = b.dataset.sentido; l.conferido = false; }); return; }
     if (b?.dataset.ir) return selecionar(b.dataset.ir, { rolar: true, focar: true });
-    const acao = l && { "b-ok": aceitar, "b-novo": () => inserirDepois(l), "b-apagar": () => apagar(l), "b-separar": () => { mudar(() => { l.separado = true; delete l.par; }); avisar("Separado. Vai para a planilha pelo caixa.", { desfazer }); }, "b-ligar": () => abrirLigar(l), "b-dividir": () => acrescentarParte(l), "b-parte": () => acrescentarParte(l), "b-repetir": () => repetir(l), "b-juntar": () => mudar(() => { l.separado = false; }) }[b?.id];
+    const acao = l && { "b-ok": aceitar, "b-dia": () => aceitarDia(l), "b-novo": () => inserirDepois(l), "b-apagar": () => apagar(l), "b-separar": () => { mudar(() => { l.separado = true; delete l.par; }); avisar("Separado. Vai para a planilha pelo caixa.", { desfazer }); }, "b-ligar": () => abrirLigar(l), "b-dividir": () => acrescentarParte(l), "b-parte": () => acrescentarParte(l), "b-repetir": () => repetir(l), "b-juntar": () => mudar(() => { l.separado = false; }) }[b?.id];
     if (acao) return acao();
     const tr = e.target.closest("tr.l");
     if (tr?.dataset.conta !== undefined) return verConta(tr.dataset.conta);
