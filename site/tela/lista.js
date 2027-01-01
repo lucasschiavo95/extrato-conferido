@@ -1,5 +1,5 @@
 // A lista de lançamentos: resumo do saldo, filtro, linhas, edição e navegação pelas pendências.
-import { $, avisar, esc, plural } from "./util.js";
+import { $, avisar, esc, guardar, plural } from "./util.js";
 import { E, conferencia, contagem, contaPor, desfazer, docPor, faltaLer, lancPor, mudar, novoId, paginas, atualizar, tela } from "./estado.js";
 import { mostrarDoc, recolherDoc } from "./documento.js";
 import { leituras } from "./leituras.js";
@@ -37,8 +37,8 @@ export function desenharResumo() {
     const num = (sinal, rotulo, v) => `<div><i aria-hidden="true">${sinal}</i><p><small>${rotulo}</small><b>${v === null ? "não consta" : formatar(v)}</b></p></div>`;
     numeros = `<div class="equacao">${num("", d.cartao ? "Fatura anterior" : "Saldo inicial", s.ini)}${num("+", "Entradas", s.entradas)}${num("−", "Saídas", s.saidas)}${num(s.fecha === false ? "≠" : "=", d.cartao ? "Esta fatura" : "Saldo final", s.fim)}</div>`;
   }
-  $("resumo").innerHTML = `<div class="titulo"><h2 class="${tom}">${titulo}</h2><button class="leve" id="abreDados">${!d.origem ? "Dados do documento" : d.cartao ? "Dados da fatura" : d.tipo === "extrato" ? "Dados do extrato" : "Dados do recibo"}</button></div>${texto ? `<p class="sub">${esc(texto)}</p>` : ""}${numeros}
-  ${total ? `<div class="avanco"><div aria-hidden="true"><span style="width:${conferidos / total * 100}%"></span><span class="neutro" style="width:${semAlerta / total * 100}%"></span><span class="falta" style="width:${pendentes / total * 100}%"></span></div><p>${[pendentes ? plural(pendentes, "pendente", "pendentes") : "Nenhuma pendência", conferidos && plural(conferidos, "conferido", "conferidos"), semAlerta && `${semAlerta} sem alerta`].filter(Boolean).join(", ")}</p></div>` : ""}`;
+  $("resumo").innerHTML = `<div class="titulo"><h2 class="${tom}">${titulo}</h2><button class="leve" id="abreDados"${leituras.has(d.id) ? " hidden" : ""}>${!d.origem ? "Dados do documento" : d.cartao ? "Dados da fatura" : d.tipo === "extrato" ? "Dados do extrato" : "Dados do recibo"}</button></div>${texto ? `<p class="sub">${esc(texto)}</p>` : ""}${numeros}
+  ${total ? `<div class="avanco"><div aria-hidden="true"><span style="width:${conferidos / total * 100}%"></span><span class="neutro" style="width:${semAlerta / total * 100}%"></span><span class="falta" style="width:${pendentes / total * 100}%"></span></div><p>${[pendentes ? plural(pendentes, "pendente", "pendentes") : "Nenhuma pendência", conferidos && plural(conferidos, "conferido", "conferidos"), semAlerta && `<button class="elo" data-livres title="Nenhuma regra estranhou, mas ninguém revisou. Clique para ver.">${semAlerta} sem alerta</button>`].filter(Boolean).join(", ")}</p></div>` : ""}`;
 }
 
 // ---------- linhas ----------
@@ -63,6 +63,13 @@ function linha(l, mesma) {
     <td><button class="abre" id="a-${l.id}" aria-expanded="${aberto}">${esc(l.historico)}</button><span class="nota conta-c">${esc(conta)}</span>${nesta}${sinal}</td>
     <td class="col-c">${esc(conta)}</td><td class="v${l.sentido === "C" ? " entrada" : ""}">${l.sentido === "C" ? "+" : "−"} ${l.valor == null ? "?" : formatar(l.valor)}</td></tr>${aberto ? editor(l) : ""}`;
 }
+// O trecho do documento, ampliado e junto dos campos: compara sem atravessar a tela com os olhos
+function recorte(l) {
+  const pg = paginas.get(l.doc)?.[l.pagina - 1], linha = pg?.linhas?.[l.linha - 1]; if (!linha) return "";
+  const w = Math.min(100, Math.max(62, linha.largura + 2)), x = Math.min(100 - w, Math.max(0, linha.x - 1)), h = linha.altura + .1, y = Math.max(0, linha.y - .05); // justo: a linha de baixo não pode aparecer pela metade
+  return `<div class="recorte" role="img" aria-label="No documento: ${esc(linha.texto)}" style="aspect-ratio:${w * pg.w} / ${h * pg.h};background-image:url('${pg.url}');background-size:${1e4 / w}% auto;background-position:${w < 100 ? x / (100 - w) * 100 : 0}% ${y / (100 - h) * 100}%"></div>`;
+}
+
 // Em extrato escaneado, quem compara com a foto compara o dia inteiro. Só entra o que não tem outro alerta.
 function doDia(l) {
   const { situacao } = conferencia(), soFoto = x => { const { pendente, motivos } = situacao.get(x.id); return pendente && motivos.length === 1 && motivos[0].curto === "Compare com a foto"; };
@@ -78,7 +85,7 @@ function editor(l) {
   const { situacao, pares, comprovante } = conferencia(), { motivos } = situacao.get(l.id), casado = pares.has(l.id), doPar = casado ? lancPor(pares.get(l.id)) : l;
   const recibos = (comprovante.get(doPar.id) || []).map(lancPor), soma = recibos.reduce((t, r) => t + (r.valor || 0), 0);
   const dia = doDia(l);
-  return `<tr class="editor"><td colspan="4">${motivos.length ? `<ul>${motivos.map(m => `<li><b>${esc(m.curto)}.</b> ${esc(m.texto)}</li>`).join("")}</ul>` : ""}
+  return `<tr class="editor"><td colspan="4">${recorte(l)}${motivos.length ? `<ul>${motivos.map(m => `<li><b>${esc(m.curto)}.</b> ${esc(m.texto)}</li>`).join("")}</ul>` : ""}
     <div class="form">
       <div class="w3">${casado ? `<p class="sub">A conta fica no lançamento do extrato.</p>` : htmlSeletor("f-conta", contaPor(l.conta))}</div>
       <div class="w3"><label for="f-historico">Histórico</label><input id="f-historico" data-campo="historico" value="${esc(l.historico)}"></div>
@@ -90,7 +97,7 @@ function editor(l) {
     ${recibos.length && !casado ? `<p class="sub">${recibos.length > 1 ? "Comprovantes" : "Comprovante"}: ${recibos.map((r, i) => `<button class="elo" id="b-comprovante${i || ""}" data-ir="${r.id}">${esc(docPor(r.doc).nome)}</button>`).join(", ")}</p>` : ""}
     ${casado ? `<p class="sub">No extrato: <button class="elo" id="b-comprovante" data-ir="${doPar.id}">${esc(doPar.historico)}</button></p>` : ""}
     ${recibos.length && doPar.valor != null && soma !== doPar.valor ? `<p class="sub">${recibos.length > 1 ? "Os comprovantes somam" : "O comprovante é de"} R$ ${formatar(soma)} e o pagamento é de R$ ${formatar(doPar.valor)}. Diferença de R$ ${formatar(Math.abs(soma - doPar.valor))}.</p>` : ""}
-    <div class="acoes"><button class="forte" id="b-ok">${l.conferido ? "Próxima pendência" : "Está certo"}</button>${dia.length > 1 ? `<button id="b-dia">Os ${dia.length} de ${dataBR(l.data).slice(0, 5)} estão certos</button>` : ""}${casado ? `<button id="b-separar">${docPor(l.doc).cartao ? "Não é o mesmo pagamento" : "Não é a mesma compra"}</button>` : `${podeLigar(l) ? `<button id="b-ligar">Ligar ao extrato</button>` : ""}${l.separado ? `<button id="b-juntar">Procurar no extrato de novo</button>` : ""}`}${casado ? "" : `<button class="leve" id="b-dividir"${l.divisao ? " hidden" : ""}>Dividir em contas</button>`}<button class="leve" id="b-novo">Inserir abaixo</button><button class="leve" id="b-apagar">Apagar</button></div></td></tr>`;
+    <div class="pe"><div class="acoes principal"><button class="forte" id="b-ok" title="Atalho: tecla C">${l.conferido ? "Próxima pendência" : "Está certo"}</button>${dia.length > 1 ? `<button id="b-dia">Os ${dia.length} de ${dataBR(l.data).slice(0, 5)} estão certos</button>` : ""}</div><div class="acoes outras">${casado ? `<button id="b-separar">${docPor(l.doc).cartao ? "Não é o mesmo pagamento" : "Não é a mesma compra"}</button>` : `${podeLigar(l) ? `<button id="b-ligar">Ligar ao extrato</button>` : ""}${l.separado ? `<button id="b-juntar">Procurar no extrato de novo</button>` : ""}`}${casado ? "" : `<button class="leve" id="b-dividir"${l.divisao ? " hidden" : ""}>Dividir em contas</button>`}<button class="leve" id="b-novo">Inserir abaixo</button><button class="leve" id="b-apagar">Apagar</button></div></div></td></tr>`;
 }
 
 // No fim da lista, depois de passar por todos: marca de uma vez os que não têm alerta. Pendente nunca entra.
@@ -128,13 +135,14 @@ export function desenharLista() {
   const conta = tela.conta !== null && tela.filtro !== "contas"; $("tiraConta").hidden = !conta && tela.filtro !== "livres";
   if (tela.filtro === "livres") { $("tiraConta").textContent = "Sem alerta ×"; $("tiraConta").setAttribute("aria-label", "Parar de mostrar só os sem alerta"); }
   if (conta) { const nome = contaPor(tela.conta)?.nome || tela.conta || "Sem conta"; $("tiraConta").textContent = `${nome} ×`; $("tiraConta").setAttribute("aria-label", `Parar de mostrar só ${nome}`); }
-  $("barra").hidden = !E.lancs.length; $("proxima").disabled = !pendentes; $("teclas").hidden = !E.lancs.length;
+  $("barra").hidden = !E.lancs.length; $("proxima").hidden = !pendentes; $("teclas").hidden = !E.lancs.length;
 
   // Guarda o que está sendo digitado: uma leitura que termina ao fundo não pode apagar
   const ativo = document.activeElement, id = ativo?.id, dentro = rol.contains(ativo) || $("filtro").contains(ativo) || !document.body.contains(ativo);
   const digitando = rol.contains(ativo) && ativo.matches("input") && ativo.value !== ativo.defaultValue && id !== gravado ? { valor: ativo.value, ini: ativo.selectionStart, fim: ativo.selectionEnd } : null;
   const topo = rol.scrollTop;
   rol.innerHTML = tela.filtro === "contas" && E.lancs.length ? htmlContas() : v.length ? `<table><thead><tr><th>Data</th><th>Histórico</th><th class="col-c">Conta</th><th class="v">Valor</th></tr></thead><tbody>${linhas(v)}</tbody></table>${rodapeLivres(v)}`
+    : leituras.size && !E.lancs.length ? `<div class="espera" aria-hidden="true">${"<p><i></i><i></i><i></i></p>".repeat(6)}</div>`
     : `<div class="nada">${!E.lancs.length ? "<p>Os lançamentos lidos aparecem aqui.</p>" : tela.busca ? `<p>Nada encontrado para “${esc(tela.busca)}”.</p><button data-limpar>Limpar busca</button>` : tela.conta !== null ? `<p>Nenhum lançamento desta conta aqui.</p><button data-limpar>Mostrar todas as contas</button>` : `<h2>${tela.filtro === "livres" ? "Tudo revisado" : "Nenhuma pendência"}</h2><button class="forte" data-exportar>Exportar</button>${contagem().semAlerta ? `<p><button class="elo" data-livres>Revisar ${contagem().semAlerta} sem alerta</button></p>` : ""}`}</div>`;
   rol.scrollTop = topo; gravado = "";
   const l = lancPor(tela.sel), campo = $("f-conta");
@@ -166,7 +174,9 @@ export function proximaPendencia(depois = tela.sel) {
   const { situacao } = conferencia(), i = E.lancs.findIndex(l => l.id === depois) + 1;
   const alvo = [...E.lancs.slice(i), ...E.lancs.slice(0, i)].find(l => situacao.get(l.id).pendente);
   if (alvo) { limparBusca(false); if (tela.filtro === "livres") tela.filtro = "todos"; return selecionar(alvo.id, { rolar: true, focar: true }); }
-  selecionar(null);
+  // Acabou: volta ao extrato, com o saldo conferido no alto e o Exportar aceso
+  tela.doc = E.docs.find(d => d.tipo === "extrato")?.id ?? tela.doc;
+  selecionar(null); $("rol").scrollTop = 0; if (!largo()) scrollTo({ top: 0 });
   avisar("Nenhuma pendência. Pode exportar.");
 }
 function mover(passo) {
@@ -187,6 +197,8 @@ export function irParaDocumento(id) {
   const alvo = $("g-" + id); if (alvo && largo()) $("rol").scrollTop += alvo.getBoundingClientRect().top - $("rol").querySelector("thead").getBoundingClientRect().bottom;
 }
 
+export const mostrarGuia = v => { $("guia").hidden = !v; if (!v) guardar("localStorage", "ec.guia", "visto"); };
+
 // ---------- edição ----------
 function aceitar() {
   const l = lancPor(tela.sel); if (!l) return;
@@ -194,6 +206,7 @@ function aceitar() {
   if (trava) { avisar(`Antes, corrija: ${motivos[0].curto.toLowerCase()}.`); if (l.valor != null && l.data && contaPor(l.conta) && focarFalta(l)) return; $(l.valor == null ? "f-valor" : !l.data ? "f-data" : "f-conta")?.focus(); return; }
   const v = visiveis(), seguinte = tela.filtro === "livres" ? v[v.indexOf(l) + 1] || v.find(x => x !== l) || null : undefined;
   if (!l.conferido) mudar(() => { l.conferido = true; });
+  if (!$("guia").hidden) mostrarGuia(false); // quem confirmou um lançamento já entendeu
   if (seguinte !== undefined) return selecionar(seguinte?.id ?? null, { rolar: true, focar: true });
   proximaPendencia(l.id);
 }

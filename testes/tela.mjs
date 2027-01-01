@@ -438,11 +438,36 @@ const cenarios = {
     assert.ok(linha >= papel - 1 && fim <= 844, `papel até ${papel}, linha em ${linha}, botão até ${fim}`); await foto(p, "50-celular-aberto");
     return p;
   },
+  async "celular: toda pendência mostra o Está certo sem rolar, e o aviso não o cobre"() {
+    const p = await abrir({ largura: 390, altura: 664 }); await p.click("#proxima");
+    await p.click("#f-conta"); await p.keyboard.type("serv"); await p.keyboard.press("Enter"); await p.waitForTimeout(300); await foto(p, "51-celular-aviso");
+    for (let i = 0; i < 8; i++) {
+      await p.waitForTimeout(250);
+      const [cobre, baixo] = await p.evaluate(() => { const r = document.querySelector("#b-ok").getBoundingClientRect(); return [document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.id, r.bottom]; });
+      assert.equal(cobre, "b-ok", `pendência ${i + 1}, botão até ${baixo}`); if (i === 4) await foto(p, "52-celular-pendencia"); await p.click("#b-ok");
+    }
+    assert.match(await titulo(p), /fecha com o extrato/, "no fim, volta ao extrato"); await p.waitForTimeout(300); await foto(p, "53-celular-fim");
+    return p;
+  },
+  async "o Desfazer do aviso só desfaz o que o aviso diz"() {
+    const p = await abrir(); await p.click("#f-conta"); await p.keyboard.type("serv"); await p.keyboard.press("Enter"); assert.ok(await p.isVisible("#aviso"));
+    await p.click("#b-ok"); assert.equal(await p.isVisible("#aviso"), false, "a ação seguinte aposenta o aviso");
+    return p;
+  },
+  async "o trecho do documento aparece junto dos campos"() {
+    const p = await abrir({ largura: 1366, altura: 768 }); assert.match(await p.getAttribute(".recorte", "aria-label"), /COMPRA CARTAO 4412.*187,40/);
+    const r = await p.evaluate(() => { const c = document.querySelector(".recorte").getBoundingClientRect(); return [c.width, c.height]; }); assert.ok(r[0] > 600 && r[1] > 18 && r[1] < 60, r.join());
+    await p.click("#r-e2-0"); assert.equal(await p.locator(".recorte").count(), 0, "foto não tem linha"); return p;
+  },
+  async "sem alerta leva à revisão, e a ajuda sai sozinha"() {
+    const p = await abrir(); assert.ok(await p.isVisible("#guia")); await p.click("#b-ok"); assert.equal(await p.isVisible("#guia"), false);
+    await p.click("#resumo [data-livres]"); assert.equal(await p.locator("tr.l").count(), 20); return p;
+  },
   async "um botão forte por vez, e Exportar só no fim"() {
     const p = await abrir(), fortes = () => p.evaluate(() => [...document.querySelectorAll("header .forte, .lista .forte")].map(b => b.id).join());
     assert.equal(await fortes(), "b-ok"); await p.click("tr.aberto"); assert.equal(await fortes(), "proxima");
     for (let i = 0; i < 8; i++) { await p.click("#proxima"); await p.click("#b-ok"); }
-    assert.equal(await pend(p), 0); assert.equal(await fortes(), "abreExportar");
+    assert.equal(await pend(p), 0); assert.equal(await fortes(), "abreExportar"); await foto(p, "54-fim"); assert.ok(await p.evaluate(() => document.querySelector(".equacao").offsetHeight) < 60, "a conta do saldo fica numa linha");
     await p.click("#r-e0-7"); await p.fill("#f-valor", "4.300,00"); await tab(p); await espera(p, "#resumo h2", "não fecha"); assert.doesNotMatch(await fortes(), /abreExportar/);
     return p;
   },
@@ -455,7 +480,7 @@ const cenarios = {
     return p;
   },
   async "parar vale mesmo se o Claude não obedecer"() {
-    const p = await abrir(); await p.evaluate(() => { window.surdo = true; window.demora = 1500; }); await p.setInputFiles("#arquivo", EXTRATO); await p.waitForSelector("[data-parar]"); assert.match(await p.textContent("#abreDados"), /Dados do documento/);
+    const p = await abrir(); await p.evaluate(() => { window.surdo = true; window.demora = 1500; }); await p.setInputFiles("#arquivo", EXTRATO); await p.waitForSelector("[data-parar]"); assert.equal(await p.isVisible("#abreDados"), false); assert.equal(await p.locator(".espera").count(), 1);
     await p.click("[data-parar]"); await p.waitForSelector("[data-ler]", { timeout: 1000 }); await p.waitForTimeout(2000); assert.equal(await p.locator("tr.l").count(), 0); assert.equal(await p.locator("#andamento").count(), 0);
     await p.evaluate(() => { window.surdo = false; window.demora = 0; }); await p.click("[data-ler]"); await lido(p); assert.ok(await p.locator("tr.l").count() > 20);
     return p;

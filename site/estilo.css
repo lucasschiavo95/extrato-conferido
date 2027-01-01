@@ -90,7 +90,7 @@ main.vazia { grid-template-columns: minmax(0, 1fr) } .vazia .lista { display: no
 
 /* lançamentos */
 .lista { display: flex; flex-direction: column; overflow: hidden }
-.resumo { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 28px; align-items: end; padding: 14px 20px } .resumo > * { grid-column: 1 / -1 } .resumo .equacao { grid-column: 1 } .resumo .equacao + .avanco { grid-column: 2; flex-direction: column-reverse; align-items: stretch; gap: 6px; min-width: 190px }
+.resumo { flex: none; display: grid; grid-template-columns: auto minmax(190px, 1fr); gap: 8px 28px; align-items: end; padding: 14px 20px } .resumo > * { grid-column: 1 / -1 } .resumo .equacao { grid-column: 1 } .resumo .equacao + .avanco { grid-column: 2; flex-direction: column-reverse; align-items: stretch; gap: 6px; justify-self: end; min-width: 190px; max-width: 320px }
 .resumo .equacao + .avanco div { flex: none }
 .titulo { display: flex; align-items: center; justify-content: space-between; gap: 8px }
 .titulo button { margin: -6px -10px -6px 0; font-size: 14px }
@@ -121,7 +121,8 @@ th:first-child, td:first-child { padding-inline-start: 20px; width: 66px } th:la
 .etiqueta { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 3px; background: var(--aviso); color: var(--noaviso); font-size: 13px; font-weight: 500 }
 .nota { display: block; font-size: 13px; margin-top: 2px } .conta-c { display: none }
 .editor > td { padding: 4px 20px 18px } .editor td > ul { list-style: none; margin: 0 0 12px; padding: 8px 12px; border-radius: 7px; background: var(--avisoleve) } .editor li + li { margin-top: 6px } .editor li b { font-weight: 600 }
-.editor .acoes #b-novo { margin-inline-start: auto }
+.pe { display: flex; flex-wrap: wrap; gap: 0 8px } .outras { flex: 1 1 auto } .outras #b-novo { margin-inline-start: auto }
+.recorte { max-width: 760px; margin-bottom: 10px; border: 6px solid #fff; border-width: 5px 0; outline: 1px solid var(--linha); border-radius: 2px; background-color: #fff; background-repeat: no-repeat }
 .form { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; align-items: end; margin-bottom: 10px }
 .form > * { grid-column: span 2 } .form .w3 { grid-column: span 3 } .form .sub { padding-bottom: 10px }
 .divisao { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--linha); border-radius: 8px; background: var(--fundo) } .elos { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px }
@@ -131,6 +132,10 @@ th:first-child, td:first-child { padding-inline-start: 20px; width: 66px } th:la
 .contas .nota { display: inline; margin-inline-end: 8px } .contas .etiqueta { margin-top: 0 }
 .contas td:first-child, .contas th:first-child { width: auto } .codigo { color: var(--sub); font-variant-numeric: tabular-nums; margin-inline-end: 4px }
 tfoot td { font-weight: 600; border-top: 1px solid var(--tinta); border-bottom: 0 } .rodape { padding: 14px 20px 24px; font-size: 14px; color: var(--sub) } .rodape button { margin-top: 8px; color: var(--tinta) }
+.avanco .elo { color: inherit; font-weight: inherit; text-decoration-color: var(--borda) }
+/* enquanto lê: o lugar das linhas que vão chegar */
+.espera { padding: 6px 20px } .espera p { display: grid; grid-template-columns: 44px 1fr 90px; gap: 20px; padding: 15px 0; border-bottom: 1px solid var(--linha) } .espera i { height: 12px; border-radius: 4px; background: var(--linha) } .espera i:nth-child(2) { width: 62% } .espera p:nth-child(even) i:nth-child(2) { width: 44% }
+@media (prefers-reduced-motion: no-preference) { .espera { animation: pulsa 1.4s ease-in-out infinite alternate } @keyframes pulsa { to { opacity: .45 } } }
 .nada { padding: 48px 20px; text-align: center; color: var(--sub) } .nada > * + * { margin-top: 14px } .nada h2 { color: var(--tinta) }
 .teclas { flex: none; padding: 8px 20px; border-top: 1px solid var(--linha); font-size: 13px; color: var(--sub) }
 kbd { display: inline-block; min-width: 20px; padding: 0 5px; margin-inline: 8px 2px; border: 1px solid var(--linha); border-radius: 4px; font: inherit; text-align: center } kbd + kbd { margin-inline-start: 0 } .teclas kbd:first-child { margin-inline-start: 0 }
@@ -171,13 +176,14 @@ pre { margin: 0 0 6px; padding: 10px 12px; overflow-x: auto; background: var(--c
   html:has(.doc.curto) { scroll-padding-top: 130px }
   .papel { padding-bottom: 66px }
   main.vazia { display: grid; min-height: 70vh }
-  .aviso { left: 50%; bottom: 14px; max-width: calc(100vw - 32px) }
+  .aviso { left: 50%; top: 8px; bottom: auto; max-width: calc(100vw - 16px) } /* embaixo fica o botão Está certo */
+  .pe { display: contents } .principal { position: sticky; bottom: 0; z-index: 2; margin: 10px -20px 0; padding: 10px 20px max(10px, env(safe-area-inset-bottom)); background: var(--claro); border-top: 1px solid var(--linha) } .outras { margin-top: 4px }
   .lista, .rol { overflow: visible } th { position: static } .teclas { display: none }
 }
 @media (max-width: 560px) {
   .marca { flex: 1 1 100%; padding: 12px 16px 4px } h1 { font-size: 20px }
-  nav { width: 100%; margin: 0; padding: 6px 16px 10px; display: grid; grid-template-columns: repeat(3, auto); gap: 6px } nav button { padding: 0 6px; font-size: 14px } nav .leve { margin: 0 } nav #volta { grid-column: 1 / -1 }
-  .resumo, .barra { padding-inline: 16px } .resumo .equacao, .resumo .equacao + .avanco { grid-column: 1 / -1 } .resumo .equacao + .avanco { flex-direction: row; align-items: center } .resumo .equacao + .avanco div { flex: 1 1 70px }
+  nav { width: 100%; margin: 0; padding: 6px 16px 10px; display: grid; grid-template-columns: repeat(3, auto); gap: 6px } nav button { padding: 0 6px; font-size: 14px } nav .leve { margin: 0 } nav:has(#volta:not([hidden])) { grid-template-columns: 1fr 1fr } #volta { border-color: transparent }
+  .resumo, .barra { padding-inline: 16px } .resumo .equacao, .resumo .equacao + .avanco { grid-column: 1 / -1 } .resumo .equacao + .avanco { flex-direction: row; align-items: center; justify-self: stretch; max-width: none } .resumo .equacao + .avanco div { flex: 1 1 70px }
   .equacao { gap: 4px 12px } .equacao i { display: none } .equacao b { font-size: 15px } .equacao small { font-size: 12px }
   .avanco { flex-wrap: wrap; gap: 4px 12px; font-size: 13px } .avanco div { flex: 1 1 70px }
   .guia { padding: 12px 16px } .guia ol { grid-template-columns: minmax(0, 1fr); font-size: 14px } .guia .sub { display: none }
@@ -187,10 +193,10 @@ pre { margin: 0 0 6px; padding: 10px 12px; overflow-x: auto; background: var(--c
   .barra .filtro { flex: 1 1 100%; margin: 0; border-bottom: 1px solid var(--linha) } .filtro button { flex: 1 0 auto } .barra #desfazer:disabled { display: none } .barra #proxima { padding: 0 12px }
   .col-c { display: none } .conta-c { display: block }
   th:first-child, td:first-child { padding-inline-start: 16px; width: 58px } th:last-child, td:last-child { padding-inline-end: 16px }
-  .editor > td { padding-inline: 16px } .form > *, .form .w3 { grid-column: span 6 } .form .meio { grid-column: span 3 } .editor .forte, #b-dia { flex: 1 1 100% } .editor .acoes #b-novo { margin: 0 }
+  .editor > td { padding-inline: 16px } .form > *, .form .w3 { grid-column: span 6 } .form .meio { grid-column: span 3 } .editor .forte, #b-dia { flex: 1 1 auto } .principal { margin-inline: -16px; padding-inline: 16px } .outras #b-novo { margin: 0 } .recorte { display: none }
   .formato { grid-template-columns: minmax(0, 1fr) } .parte { grid-template-columns: minmax(0, 1fr) 104px 40px; gap: 6px } .divisao { padding: 10px }
   .opcao { display: block } .opcao > button { width: 100%; margin-top: 10px }
-  .abas { padding-top: 8px } .acaoDoc { padding-block: 4px; flex-wrap: nowrap; font-size: 13px } .acaoDoc p { flex: 1 1 0; line-height: 1.3 } .acaoDoc p:not([role], #andamento) { display: none } .acaoDoc:has([role]) { flex-wrap: wrap } .acaoDoc p[role] { flex-basis: 100% } .acaoDoc .leve { margin-inline-start: auto } .acaoDoc button { font-size: 14px; padding: 0 10px; min-height: 40px }
+  .abas { padding-top: 8px } .acaoDoc { padding-block: 4px; flex-wrap: nowrap; font-size: 13px } .acaoDoc p { flex: 1 1 0; line-height: 1.3 } .acaoDoc p:not([role], #andamento) { display: none } .acaoDoc:has([role]) { flex-wrap: wrap } .doc.curto .acaoDoc:has(#andamento) { flex-basis: 100%; padding-inline-end: 16px } .acaoDoc p[role] { flex-basis: 100% } .acaoDoc .leve { margin-inline-start: auto } .acaoDoc button { font-size: 14px; padding: 0 10px; min-height: 40px }
   .lentes { right: 16px; bottom: 10px } .esconder { left: 16px; bottom: 10px }
 }
 @media (max-width: 370px) { nav button { font-size: 13px; padding: 0 2px } }

@@ -17,7 +17,7 @@ export function ligarSeletor(campo, plano, atual, aoEscolher) {
   const textoAtual = () => { const c = plano.find(x => x.codigo === atual); return c ? rotulo(c) : ""; };
 
   function posicionar() {
-    const r = campo.getBoundingClientRect(), abaixo = innerHeight - r.bottom, sobe = abaixo < 220 && r.top > abaixo;
+    const r = campo.getBoundingClientRect(), abaixo = innerHeight - r.bottom, sobe = abaixo < 190 && r.top > abaixo;
     Object.assign(lista.style, { left: r.left + "px", width: r.width + "px", maxHeight: Math.min(300, (sobe ? r.top : abaixo) - 12) + "px", top: sobe ? "auto" : r.bottom + 4 + "px", bottom: sobe ? innerHeight - r.top + 4 + "px" : "auto" });
   }
   function mostrar(filtro) {

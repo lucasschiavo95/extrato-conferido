@@ -4,7 +4,7 @@ import { PLANO_EXEMPLO, escreverPlano, lerPlano } from "../regras/plano.js";
 import { lerModelo } from "../regras/modelo.js";
 import { lerData } from "../regras/valores.js";
 import { conferir } from "../regras/conferencia.js";
-import { buscar, guardar } from "./util.js";
+import { buscar, calar, guardar } from "./util.js";
 
 const planoSalvo = lerPlano(buscar("localStorage", "ec.plano", PLANO_EXEMPLO));
 export const E = {
@@ -53,13 +53,15 @@ export function atualizar() {
 export function mudar(f) {
   const antes = foto();
   f();
-  if (foto() !== antes) { pilha.push(antes); if (pilha.length > 80) pilha.shift(); }
+  if (foto() !== antes) { calar(); pilha.push(antes); // o Desfazer de um aviso antigo desfaria a mudança errada
+    if (pilha.length > 80) pilha.shift(); }
   guardar("localStorage", "ec.regras", E.regras);
   atualizar();
 }
 export const podeDesfazer = () => pilha.length > 0;
 export function desfazer() {
   if (!pilha.length) return false;
+  calar();
   Object.assign(E, JSON.parse(pilha.pop()));
   guardar("localStorage", "ec.regras", E.regras);
   atualizar();

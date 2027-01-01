@@ -1,8 +1,8 @@
 // Início: liga as partes, recebe arquivos e carrega o exemplo.
-import { $, avisar, buscar, calar, guardar, plural } from "./util.js";
+import { $, avisar, buscar, calar, mostrarEditor, plural } from "./util.js";
 import { E, aoMudar, atualizar, conferencia, contagem, desfazer, docPor, ehExemplo, faltaLer, lancPor, mudar, novoId, paginas, podeDesfazer, restaurar, tela } from "./estado.js";
 import { desenharAbas, ligarDocumento, mostrarDoc, pintar, recolherDoc } from "./documento.js";
-import { desenharLista, desenharResumo, irParaDocumento, ligarLista, limparBusca, proximaPendencia, selecionar } from "./lista.js";
+import { desenharLista, desenharResumo, irParaDocumento, ligarLista, limparBusca, mostrarGuia, proximaPendencia, revisarLivres, selecionar } from "./lista.js";
 import { abrirDados, abrirExportar, definirDownloads, ligarDialogos, pedirSenha } from "./dialogos.js";
 import { ligarLigar } from "./ligar.js";
 import { definirIA, erros, ler, leituras, parar, temIA } from "./leituras.js";
@@ -78,7 +78,7 @@ async function abrirImagensDoExemplo() {
       paginas.set(d.id, (await abrirArquivo(await r.blob(), d.nome)).paginas);
     } catch (e) { console.error(e); erros.set(d.id, { texto: "Não consegui abrir este documento de exemplo.", detalhe: String(e?.message || e).slice(0, 200) }); }
     const pgs = paginas.get(d.id); if (pgs) localizar(E.lancs.filter(l => l.doc === d.id), pgs);
-    atualizar(); if (tela.doc === d.id) mostrarDoc();
+    atualizar(); if (tela.doc === d.id) { mostrarDoc(); mostrarEditor(); } // o trecho do documento fez o editor crescer
   }
 }
 async function abrirExemplo() {
@@ -109,7 +109,7 @@ async function iniciar(salvo) {
 async function recuperarImagens(recuperado) {
   for (const d of recuperado ? E.docs.filter(d => !ehExemplo(d)) : []) {
     const g = !paginas.has(d.id) && await buscarPaginas(d.id);
-    if (g) { paginas.set(d.id, g); atualizar(); if (tela.doc === d.id) mostrarDoc(); }
+    if (g) { paginas.set(d.id, g); atualizar(); if (tela.doc === d.id) { mostrarDoc(); mostrarEditor(); } }
   }
   limparAntigas();
 }
@@ -119,8 +119,7 @@ ligarDocumento(); ligarLista(abrirExportar); ligarDialogos(); ligarLigar();
 $("enviar").onclick = () => $("arquivo").click();
 $("arquivo").onchange = e => { const f = [...e.target.files]; e.target.value = ""; if (f.length) receber(f); };
 $("desfazer").onclick = voltar; $("volta").onclick = abrirExemplo;
-$("resumo").addEventListener("click", e => { if (e.target.id === "abreDados") abrirDados(); });
-const mostrarGuia = v => { $("guia").hidden = !v; if (!v) guardar("localStorage", "ec.guia", "visto"); };
+$("resumo").addEventListener("click", e => { if (e.target.id === "abreDados") abrirDados(); if (e.target.dataset.livres !== undefined) revisarLivres(); });
 $("guia").hidden = !!buscar("localStorage", "ec.guia", null);
 $("abreGuia").onclick = () => { mostrarGuia($("guia").hidden); if (!$("guia").hidden) $("guia").scrollIntoView({ block: "nearest" }); };
 $("fechaGuia").onclick = () => { mostrarGuia(false); $("abreGuia").focus(); };
